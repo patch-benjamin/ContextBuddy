@@ -6,20 +6,55 @@ struct SessionPickerView: View {
 
     @State private var sessions: [SessionEntry] = []
     @State private var isLoading = true
+    @State private var showingAll = false
     @State private var searchText = ""
 
-    private var filteredSessions: [SessionEntry] {
-        if searchText.isEmpty { return sessions }
-        return sessions.filter { $0.display.localizedCaseInsensitiveContains(searchText) }
+    private let previewCount = 5
+
+    private var displayedSessions: [SessionEntry] {
+        if showingAll {
+            if searchText.isEmpty { return sessions }
+            return sessions.filter { $0.display.localizedCaseInsensitiveContains(searchText) }
+        } else {
+            return Array(sessions.prefix(previewCount))
+        }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            searchField
-            Divider()
-            newSessionButton
-            Divider()
-            sessionList
+        if showingAll {
+            expandedView
+        } else {
+            startPageView
+        }
+    }
+
+    // MARK: - Start Page (collapsed)
+
+    private var startPageView: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                Spacer()
+                    .frame(height: 40)
+
+                newSessionButton
+
+                if isLoading {
+                    ProgressView()
+                        .padding(.top, 32)
+                } else if !sessions.isEmpty {
+                    recentSessionsList
+
+                    if sessions.count > previewCount {
+                        showAllButton
+                            .padding(.top, 12)
+                    }
+                }
+
+                Spacer()
+                    .frame(height: 40)
+            }
+            .frame(maxWidth: 600, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .task {
             sessions = SessionLoader.loadSessions(for: folderPath)
@@ -27,54 +62,130 @@ struct SessionPickerView: View {
         }
     }
 
-    private var searchField: some View {
-        HStack {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-            TextField("Search sessions...", text: $searchText)
-                .textFieldStyle(.plain)
-        }
-        .padding(10)
-    }
-
     private var newSessionButton: some View {
         Button {
             onSelect(nil)
         } label: {
-            HStack {
+            HStack(spacing: 8) {
                 Image(systemName: "plus.circle.fill")
-                    .foregroundStyle(.tint)
+                    .font(.title2)
                 Text("New Session")
+                    .font(.title3)
                     .fontWeight(.medium)
-                Spacer()
             }
-            .padding(10)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .background(.tint.opacity(0.15))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 28)
+    }
+
+    private var recentSessionsList: some View {
+        VStack(spacing: 0) {
+            Text("Recent Sessions")
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+
+            ForEach(displayedSessions) { session in
+                SessionRow(session: session)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect(session.id) }
+
+                if session.id != displayedSessions.last?.id {
+                    Divider()
+                        .padding(.horizontal, 16)
+                }
+            }
+        }
+    }
+
+    private var showAllButton: some View {
+        Button {
+            showingAll = true
+        } label: {
+            HStack(spacing: 4) {
+                Text("Show All Sessions (\(sessions.count))")
+                Image(systemName: "chevron.down")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private var sessionList: some View {
-        if isLoading {
-            Spacer()
-            ProgressView()
-            Spacer()
-        } else if filteredSessions.isEmpty {
-            Spacer()
-            Text(sessions.isEmpty ? "No previous sessions" : "No matching sessions")
-                .foregroundStyle(.secondary)
-            Spacer()
-        } else {
-            List(filteredSessions) { session in
-                SessionRow(session: session)
-                    .contentShape(Rectangle())
-                    .onTapGesture { onSelect(session.id) }
+    // MARK: - Expanded View (full list with search)
+
+    private var expandedView: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button {
+                    showingAll = false
+                    searchText = ""
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.up")
+                        Text("Back")
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button {
+                    onSelect(nil)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(.tint)
+                        Text("New Session")
+                            .fontWeight(.medium)
+                    }
+                }
+                .buttonStyle(.plain)
             }
-            .listStyle(.plain)
+            .padding(10)
+
+            Divider()
+
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search sessions...", text: $searchText)
+                    .textFieldStyle(.plain)
+            }
+            .padding(10)
+
+            Divider()
+
+            if displayedSessions.isEmpty {
+                Spacer()
+                Text("No matching sessions")
+                    .foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                List(displayedSessions) { session in
+                    SessionRow(session: session)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelect(session.id) }
+                }
+                .listStyle(.plain)
+            }
         }
     }
 }
+
+// MARK: - Session Row
 
 private struct SessionRow: View {
     let session: SessionEntry
