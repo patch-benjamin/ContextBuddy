@@ -16,5 +16,8 @@ struct ContextBuddyApp: App {
                 openWindowsStore: openWindowsStore
             )
         }
+        .commands {
+            NewTabCommand()
+        }
     }
 }

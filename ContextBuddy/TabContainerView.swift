@@ -7,8 +7,10 @@ struct TabContainerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            tabBar
-            Divider()
+            if windowState.tabs.count > 1 {
+                tabBar
+                Divider()
+            }
             tabContent
         }
         .alert("Close Tab?", isPresented: Binding(

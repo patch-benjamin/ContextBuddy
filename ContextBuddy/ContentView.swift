@@ -18,6 +18,7 @@ struct ContentView: View {
                 TabContainerView(windowState: windowState)
             }
         }
+        .focusedSceneValue(\.activeWindowState, windowState)
         .navigationTitle(windowState.folderURL?.lastPathComponent ?? "ContextBuddy")
         .frame(minWidth: 600, minHeight: 400)
         .task {
