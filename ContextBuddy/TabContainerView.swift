@@ -58,7 +58,11 @@ struct TabContainerView: View {
 
             if windowState.tabs.count > 1 {
                 Button {
-                    tabPendingClose = tab
+                    if case .pickingSession = tab.phase {
+                        windowState.closeTab(id: tab.id)
+                    } else {
+                        tabPendingClose = tab
+                    }
                 } label: {
                     Image(systemName: "xmark")
                         .font(.caption2)
