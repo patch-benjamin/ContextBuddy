@@ -56,7 +56,7 @@ Once a folder is selected for a window:
 When a new tab is created (including the first tab after folder selection), it does **not** immediately launch a terminal shell. Instead, it shows a **session resume picker**:
 
 - The picker lists past Claude sessions for the window's folder, sourced from `~/.claude/history.jsonl` and per-session conversation files in `~/.claude/projects/`.
-- Each session row displays: the first message text (truncated), relative time ago, git branch badge, and transcript file size.
+- Each session row displays: the first message text (truncated), relative time ago, git branch badge, and context % remaining (red when below 20%).
 - A **search field** at the top filters sessions by text.
 - A prominent **"New Session"** button is always visible at the top.
 - Selecting a session launches `claude -r <sessionId>` in the terminal for that tab.

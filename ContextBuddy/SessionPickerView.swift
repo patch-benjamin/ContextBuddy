@@ -79,29 +79,41 @@ struct SessionPickerView: View {
 private struct SessionRow: View {
     let session: SessionEntry
 
-    private static let timeFormatter: RelativeDateTimeFormatter = {
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .abbreviated
         return f
     }()
+
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM/dd h:mm a"
+        return f
+    }()
+
+    private var divider: some View {
+        Text("|").foregroundStyle(.quaternary)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(session.display)
                 .lineLimit(2)
 
-            HStack(spacing: 8) {
-                Text(Self.timeFormatter.localizedString(for: session.timestamp, relativeTo: .now))
+            HStack(spacing: 6) {
+                Text("\(Self.relativeFormatter.localizedString(for: session.timestamp, relativeTo: .now)) - \(Self.dateFormatter.string(from: session.timestamp))")
                     .foregroundStyle(.secondary)
 
-                if let branch = session.gitBranch {
-                    Label(branch, systemImage: "arrow.triangle.branch")
-                        .foregroundStyle(.secondary)
-                }
-
                 if let pct = session.contextPercentLeft {
+                    divider
                     Text("\(pct)% context left")
                         .foregroundStyle(pct < 20 ? .red : .secondary)
+                }
+
+                if let branch = session.gitBranch {
+                    divider
+                    Label(branch, systemImage: "arrow.triangle.branch")
+                        .foregroundStyle(.secondary)
                 }
             }
             .font(.caption)
