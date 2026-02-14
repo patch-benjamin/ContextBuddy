@@ -31,6 +31,11 @@ struct TabContainerView: View {
         } message: {
             Text("This will end the terminal session in this tab.")
         }
+        .focusedSceneValue(\.toggleCompose) {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                composeExpanded.toggle()
+            }
+        }
     }
 
     private var tabBar: some View {
