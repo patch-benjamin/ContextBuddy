@@ -3,6 +3,9 @@ import SwiftUI
 struct ContentView: View {
     @State private var windowState = WindowState()
     var recentFoldersStore: RecentFoldersStore
+    var openWindowsStore: OpenWindowsStore
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
@@ -17,5 +20,38 @@ struct ContentView: View {
         }
         .navigationTitle(windowState.folderURL?.lastPathComponent ?? "ContextBuddy")
         .frame(minWidth: 600, minHeight: 400)
+        .task {
+            guard windowState.folderURL == nil else { return }
+
+            if let url = openWindowsStore.claimRestorationFolder() {
+                recentFoldersStore.addFolder(url)
+                windowState.selectFolder(url)
+
+                // Wait for other OS-restored windows to claim their folders
+                try? await Task.sleep(for: .milliseconds(300))
+
+                // Only one window opens extras (in case OS didn't restore enough)
+                if openWindowsStore.shouldOpenExtraWindows() {
+                    let remaining = openWindowsStore.pendingRestorationCount
+                    for _ in 0..<remaining {
+                        openWindow(id: "main")
+                    }
+                }
+            } else if openWindowsStore.totalToRestore > 0 {
+                // No folder to claim but restoration was expected — extra window
+                try? await Task.sleep(for: .milliseconds(500))
+                if windowState.folderURL == nil {
+                    dismiss()
+                }
+            }
+        }
+        .onChange(of: windowState.folderURL) {
+            if let url = windowState.folderURL {
+                openWindowsStore.registerWindow(id: windowState.id, folder: url)
+            }
+        }
+        .onDisappear {
+            openWindowsStore.deregisterWindow(id: windowState.id)
+        }
     }
 }

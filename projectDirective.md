@@ -23,6 +23,7 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - The selected folder serves as the working directory for all Claude sessions (tabs) within that window.
 - Recently opened folders are **persisted across app launches**.
 - The window title displays the **folder name** (last path component) when a folder is selected. When no folder is selected, the title is **"ContextBuddy"**.
+- When the app is relaunched, it **restores all previously open windows** with their associated folders. Each restored window reopens with a single new tab (terminal sessions are not preserved across launches).
 
 ## Tabs
 
@@ -31,6 +32,7 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - New tabs within the same window share the window's selected folder as their working directory.
 - Users can **add new tabs** to an open window.
 - Users can **close individual tabs**.
+- Closing a tab presents a **confirmation alert** before the tab is removed, to prevent accidental loss of a terminal session.
 
 ## Empty State (No Folder Selected)
 

@@ -2,12 +2,29 @@ import SwiftUI
 
 struct TabContainerView: View {
     @Bindable var windowState: WindowState
+    @State private var tabPendingClose: TabInfo?
 
     var body: some View {
         VStack(spacing: 0) {
             tabBar
             Divider()
             tabContent
+        }
+        .alert("Close Tab?", isPresented: Binding(
+            get: { tabPendingClose != nil },
+            set: { if !$0 { tabPendingClose = nil } }
+        )) {
+            Button("Close", role: .destructive) {
+                if let tab = tabPendingClose {
+                    windowState.closeTab(id: tab.id)
+                }
+                tabPendingClose = nil
+            }
+            Button("Cancel", role: .cancel) {
+                tabPendingClose = nil
+            }
+        } message: {
+            Text("This will end the terminal session in this tab.")
         }
     }
 
@@ -40,7 +57,7 @@ struct TabContainerView: View {
 
             if windowState.tabs.count > 1 {
                 Button {
-                    windowState.closeTab(id: tab.id)
+                    tabPendingClose = tab
                 } label: {
                     Image(systemName: "xmark")
                         .font(.caption2)
@@ -65,14 +82,13 @@ struct TabContainerView: View {
     @ViewBuilder
     private var tabContent: some View {
         if let folderURL = windowState.folderURL {
-            if let selectedID = windowState.selectedTabID,
-               windowState.tabs.contains(where: { $0.id == selectedID }) {
-                TerminalPlaceholderView(folderURL: folderURL)
-                    .id(selectedID)
-            } else {
-                Text("No tab selected")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                ForEach(windowState.tabs) { tab in
+                    TerminalSessionView(folderURL: folderURL)
+                        .id(tab.id)
+                        .opacity(windowState.selectedTabID == tab.id ? 1 : 0)
+                        .allowsHitTesting(windowState.selectedTabID == tab.id)
+                }
             }
         }
     }

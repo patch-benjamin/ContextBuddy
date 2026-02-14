@@ -7,6 +7,7 @@ struct TabInfo: Identifiable {
 
 @Observable
 final class WindowState {
+    let id = UUID()
     private(set) var folderURL: URL?
     var tabs: [TabInfo] = []
     var selectedTabID: UUID?
