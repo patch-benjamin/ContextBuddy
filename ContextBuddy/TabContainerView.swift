@@ -3,6 +3,7 @@ import SwiftUI
 struct TabContainerView: View {
     @Bindable var windowState: WindowState
     @State private var tabPendingClose: TabInfo?
+    @State private var loadingTabs: Set<UUID> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -102,7 +103,19 @@ struct TabContainerView: View {
                 windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label)
             }
         case .running(let sessionId):
-            TerminalSessionView(folderURL: folderURL, sessionId: sessionId)
+            ZStack {
+                TerminalSessionView(folderURL: folderURL, sessionId: sessionId) {
+                    loadingTabs.remove(tab.id)
+                }
+                .padding(.leading, 4)
+                .onAppear { loadingTabs.insert(tab.id) }
+
+                if loadingTabs.contains(tab.id) {
+                    Color.black
+                    ProgressView("Launching session…")
+                        .controlSize(.large)
+                }
+            }
         }
     }
 }

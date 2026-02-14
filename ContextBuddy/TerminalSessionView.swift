@@ -4,9 +4,15 @@ import SwiftTerm
 struct TerminalSessionView: NSViewRepresentable {
     let folderURL: URL
     var sessionId: String?
+    var onFirstOutput: (() -> Void)?
 
-    func makeNSView(context: Context) -> LocalProcessTerminalView {
-        let terminalView = LocalProcessTerminalView(frame: .zero)
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onFirstOutput: onFirstOutput)
+    }
+
+    func makeNSView(context: Context) -> ObservableTerminalView {
+        let terminalView = ObservableTerminalView(frame: .zero)
+        terminalView.outputObserver = context.coordinator
         let path = folderURL.path
 
         let cmd: String
@@ -20,5 +26,31 @@ struct TerminalSessionView: NSViewRepresentable {
         return terminalView
     }
 
-    func updateNSView(_ nsView: LocalProcessTerminalView, context: Context) {}
+    func updateNSView(_ nsView: ObservableTerminalView, context: Context) {}
+
+    class Coordinator {
+        var onFirstOutput: (() -> Void)?
+        private var fired = false
+
+        init(onFirstOutput: (() -> Void)?) {
+            self.onFirstOutput = onFirstOutput
+        }
+
+        func didReceiveData() {
+            guard !fired else { return }
+            fired = true
+            onFirstOutput?()
+        }
+    }
+}
+
+class ObservableTerminalView: LocalProcessTerminalView {
+    weak var outputObserver: TerminalSessionView.Coordinator?
+
+    override func dataReceived(slice: ArraySlice<UInt8>) {
+        super.dataReceived(slice: slice)
+        DispatchQueue.main.async { [weak self] in
+            self?.outputObserver?.didReceiveData()
+        }
+    }
 }
