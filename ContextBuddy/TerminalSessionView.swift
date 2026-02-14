@@ -47,6 +47,14 @@ struct TerminalSessionView: NSViewRepresentable {
 class ObservableTerminalView: LocalProcessTerminalView {
     weak var outputObserver: TerminalSessionView.Coordinator?
 
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        // Hide SwiftTerm's built-in legacy scroller
+        for subview in subviews where subview is NSScroller {
+            subview.isHidden = true
+        }
+    }
+
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
         DispatchQueue.main.async { [weak self] in

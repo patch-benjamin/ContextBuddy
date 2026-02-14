@@ -107,7 +107,6 @@ struct TabContainerView: View {
                 TerminalSessionView(folderURL: folderURL, sessionId: sessionId) {
                     loadingTabs.remove(tab.id)
                 }
-                .padding(.leading, 4)
                 .onAppear { loadingTabs.insert(tab.id) }
 
                 if loadingTabs.contains(tab.id) {
