@@ -16,7 +16,7 @@ struct TerminalSessionView: NSViewRepresentable {
             cmd = "claude"
         }
 
-        terminalView.startProcess(executable: "/bin/zsh", args: ["-c", "cd '\(path)' && \(cmd)"])
+        terminalView.startProcess(executable: "/bin/zsh", args: ["-lc", "cd '\(path)' && \(cmd)"])
         return terminalView
     }
 
