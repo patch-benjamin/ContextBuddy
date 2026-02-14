@@ -1,17 +1,12 @@
-//
-//  ContextBuddyApp.swift
-//  ContextBuddy
-//
-//  Created by Benjamin Patch on 2/13/26.
-//
-
 import SwiftUI
 
 @main
 struct ContextBuddyApp: App {
+    @State private var recentFoldersStore = RecentFoldersStore.shared
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(recentFoldersStore: recentFoldersStore)
         }
     }
 }

@@ -20,6 +20,10 @@ You MUST propose an update to `projectDirective.md` when the user:
 3. **Draft the update** and present it to the user for explicit approval. **Never auto-apply edits to projectDirective.md**, even if the user has accept-all enabled. Always show the proposed changes and ask for confirmation.
 4. **Only after approval**, apply the edit and proceed with implementation.
 
+### After a plan is accepted
+
+When the user accepts an implementation plan, **review the plan against `projectDirective.md`** before starting work. Propose updates for any functional capabilities in the plan that aren't already captured in the directive. Use this litmus test: *"If the user asked to rebuild the app from scratch, what information would be needed so the app maintains the same capabilities?"* Any behavior that passes that test belongs in the directive.
+
 ### Refactoring from directives
 
 When the user asks to refactor the project (or start fresh from directives), use `projectDirective.md` as the complete specification. The goal is to reproduce the exact same user experience and feature set described in the file, regardless of the current state of the code.

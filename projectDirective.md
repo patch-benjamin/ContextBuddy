@@ -11,4 +11,39 @@
 
 ---
 
-*No features have been defined yet. Features will be added here as development progresses.*
+## App Concept
+
+ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a terminal-based interface for interacting with Claude, enhanced with additional GUI controls for Claude-specific features (e.g., settings panels, command buttons). The terminal itself is the core interaction surface; the GUI augments it.
+
+## Windows & Folders
+
+- Each app window represents a **single folder** on the user's computer.
+- A window's folder is **permanent** — once a folder is selected for a window, it cannot be changed. To work in a different folder, the user opens a new window.
+- Multiple windows may be opened for the **same folder**. This is allowed.
+- The selected folder serves as the working directory for all Claude sessions (tabs) within that window.
+- Recently opened folders are **persisted across app launches**.
+
+## Tabs
+
+- Tabs are **only available after a folder has been selected** for the window.
+- Each tab is an independent **terminal view** running its own Claude context/session.
+- New tabs within the same window share the window's selected folder as their working directory.
+- Users can **add new tabs** to an open window.
+- Users can **close individual tabs**.
+
+## Empty State (No Folder Selected)
+
+When a new window is opened with no folder selected:
+
+- **No tab bar is shown.** Tabs cannot be created until a folder is selected.
+- The window displays:
+  - An "Open Folder" button that opens a folder picker dialog.
+  - A list of **recently opened folders** (persisted across app launches) for quick selection.
+
+## Default State (Folder Selected)
+
+Once a folder is selected for a window:
+
+- The tab bar becomes available.
+- The first tab is automatically created, presenting a **terminal view** with a new Claude context loaded, using the window's folder as the working directory.
+- Additional tabs can be created, each starting a new independent Claude session in the same folder.
