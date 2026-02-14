@@ -15,6 +15,7 @@ struct ContentView: View {
                 TabContainerView(windowState: windowState)
             }
         }
+        .navigationTitle(windowState.folderURL?.lastPathComponent ?? "ContextBuddy")
         .frame(minWidth: 600, minHeight: 400)
     }
 }
