@@ -84,12 +84,25 @@ struct TabContainerView: View {
         if let folderURL = windowState.folderURL {
             ZStack {
                 ForEach(windowState.tabs) { tab in
-                    TerminalSessionView(folderURL: folderURL)
+                    tabView(for: tab, folderURL: folderURL)
                         .id(tab.id)
                         .opacity(windowState.selectedTabID == tab.id ? 1 : 0)
                         .allowsHitTesting(windowState.selectedTabID == tab.id)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func tabView(for tab: TabInfo, folderURL: URL) -> some View {
+        switch tab.phase {
+        case .pickingSession:
+            SessionPickerView(folderPath: folderURL.path) { sessionId in
+                let label = sessionId != nil ? "Resumed Session" : "New Session"
+                windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label)
+            }
+        case .running(let sessionId):
+            TerminalSessionView(folderURL: folderURL, sessionId: sessionId)
         }
     }
 }

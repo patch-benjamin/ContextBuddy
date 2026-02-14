@@ -1,8 +1,14 @@
 import Foundation
 
+enum TabPhase {
+    case pickingSession
+    case running(sessionId: String?)
+}
+
 struct TabInfo: Identifiable {
     let id: UUID
     var label: String
+    var phase: TabPhase = .pickingSession
 }
 
 @Observable
@@ -29,5 +35,11 @@ final class WindowState {
         if selectedTabID == id {
             selectedTabID = tabs.last?.id
         }
+    }
+
+    func selectSession(tabID: UUID, sessionId: String?, label: String) {
+        guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        tabs[index].phase = .running(sessionId: sessionId)
+        tabs[index].label = label
     }
 }

@@ -1,0 +1,151 @@
+import Foundation
+
+enum SessionLoader {
+    private static let contextWindowSize = 200_000
+
+    static func loadSessions(for folderPath: String) -> [SessionEntry] {
+        let claudeDir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude")
+        let historyFile = claudeDir.appendingPathComponent("history.jsonl")
+
+        guard let data = try? Data(contentsOf: historyFile),
+              let text = String(data: data, encoding: .utf8) else {
+            return []
+        }
+
+        // Parse history lines and deduplicate by sessionId (keep latest per session)
+        var latestBySession: [String: (display: String, timestamp: Date)] = [:]
+
+        for line in text.components(separatedBy: .newlines) where !line.isEmpty {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let project = json["project"] as? String,
+                  project == folderPath,
+                  let sessionId = json["sessionId"] as? String,
+                  let display = json["display"] as? String,
+                  let timestampMs = json["timestamp"] as? Double else {
+                continue
+            }
+
+            let date = Date(timeIntervalSince1970: timestampMs / 1000)
+
+            if let existing = latestBySession[sessionId] {
+                if date > existing.timestamp {
+                    latestBySession[sessionId] = (display, date)
+                }
+            } else {
+                latestBySession[sessionId] = (display, date)
+            }
+        }
+
+        // Find all project directories that match (handles -2, -3 suffixes)
+        let encodedPath = Self.encodePath(folderPath)
+        let projectsDir = claudeDir.appendingPathComponent("projects")
+        let projectDirs = findProjectDirs(base: projectsDir, encodedPath: encodedPath)
+
+        var entries: [SessionEntry] = []
+
+        for (sessionId, info) in latestBySession {
+            let conversationFile = findConversationFile(sessionId: sessionId, in: projectDirs)
+            var gitBranch: String?
+            var contextPercentLeft: Int?
+
+            if let file = conversationFile {
+                let metadata = extractMetadata(from: file)
+                gitBranch = metadata.gitBranch
+                contextPercentLeft = metadata.contextPercentLeft
+            }
+
+            entries.append(SessionEntry(
+                id: sessionId,
+                display: info.display,
+                timestamp: info.timestamp,
+                gitBranch: gitBranch,
+                contextPercentLeft: contextPercentLeft
+            ))
+        }
+
+        return entries.sorted { $0.timestamp > $1.timestamp }
+    }
+
+    private static func encodePath(_ path: String) -> String {
+        // Claude CLI encodes paths by replacing non-alphanumeric characters (except -) with -
+        var result = ""
+        for char in path {
+            if char.isLetter || char.isNumber || char == "-" {
+                result.append(char)
+            } else {
+                result.append("-")
+            }
+        }
+        return result
+    }
+
+    private static func findProjectDirs(base: URL, encodedPath: String) -> [URL] {
+        guard let contents = try? FileManager.default.contentsOfDirectory(atPath: base.path) else {
+            return []
+        }
+        return contents
+            .filter { $0 == encodedPath || $0.hasPrefix(encodedPath + "-") }
+            .map { base.appendingPathComponent($0) }
+    }
+
+    private static func findConversationFile(sessionId: String, in dirs: [URL]) -> URL? {
+        let filename = "\(sessionId).jsonl"
+        for dir in dirs {
+            let file = dir.appendingPathComponent(filename)
+            if FileManager.default.fileExists(atPath: file.path) {
+                return file
+            }
+        }
+        return nil
+    }
+
+    private struct Metadata {
+        var gitBranch: String?
+        var contextPercentLeft: Int?
+    }
+
+    private static func extractMetadata(from fileURL: URL) -> Metadata {
+        guard let data = try? Data(contentsOf: fileURL),
+              let text = String(data: data, encoding: .utf8) else {
+            return Metadata()
+        }
+
+        var result = Metadata()
+        let lines = text.components(separatedBy: .newlines)
+
+        // Scan forward for gitBranch, backward for last assistant usage
+        for line in lines where !line.isEmpty {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let branch = json["gitBranch"] as? String else {
+                continue
+            }
+            result.gitBranch = branch
+            break
+        }
+
+        // Scan backward for last assistant message with usage
+        for line in lines.reversed() where !line.isEmpty {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  json["type"] as? String == "assistant",
+                  let message = json["message"] as? [String: Any],
+                  let usage = message["usage"] as? [String: Any] else {
+                continue
+            }
+
+            let inputTokens = (usage["input_tokens"] as? Int) ?? 0
+            let cacheRead = (usage["cache_read_input_tokens"] as? Int) ?? 0
+            let cacheCreation = (usage["cache_creation_input_tokens"] as? Int) ?? 0
+            let totalInput = inputTokens + cacheRead + cacheCreation
+
+            let pctUsed = Double(totalInput) / Double(contextWindowSize) * 100
+            result.contextPercentLeft = max(0, min(100, 100 - Int(pctUsed)))
+            break
+        }
+
+        return result
+    }
+}

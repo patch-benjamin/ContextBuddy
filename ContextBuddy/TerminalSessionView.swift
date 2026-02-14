@@ -3,12 +3,20 @@ import SwiftTerm
 
 struct TerminalSessionView: NSViewRepresentable {
     let folderURL: URL
+    var sessionId: String?
 
     func makeNSView(context: Context) -> LocalProcessTerminalView {
         let terminalView = LocalProcessTerminalView(frame: .zero)
-        let shell = "/bin/zsh"
         let path = folderURL.path
-        terminalView.startProcess(executable: shell, args: ["-c", "cd '\(path)' && exec /bin/zsh"])
+
+        let cmd: String
+        if let sessionId {
+            cmd = "claude -r \(sessionId)"
+        } else {
+            cmd = "claude"
+        }
+
+        terminalView.startProcess(executable: "/bin/zsh", args: ["-c", "cd '\(path)' && \(cmd)"])
         return terminalView
     }
 
