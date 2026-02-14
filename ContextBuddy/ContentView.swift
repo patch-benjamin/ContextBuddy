@@ -37,7 +37,7 @@ struct ContentView: View {
                         openWindow(id: "main")
                     }
                 }
-            } else if openWindowsStore.totalToRestore > 0 {
+            } else if !openWindowsStore.restorationComplete {
                 // No folder to claim but restoration was expected — extra window
                 try? await Task.sleep(for: .milliseconds(500))
                 if windowState.folderURL == nil {

@@ -12,13 +12,13 @@ final class OpenWindowsStore {
     private var isTerminating = false
     private var hasOpenedExtraWindows = false
 
-    let totalToRestore: Int
     var pendingRestorationCount: Int { restorationQueue.count }
+    private(set) var restorationComplete: Bool
 
     private init() {
         let folders = Self.loadPaths()
         restorationQueue = folders
-        totalToRestore = folders.count
+        restorationComplete = folders.isEmpty
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil,
@@ -29,8 +29,15 @@ final class OpenWindowsStore {
     }
 
     func claimRestorationFolder() -> URL? {
-        guard !restorationQueue.isEmpty else { return nil }
-        return restorationQueue.removeFirst()
+        guard !restorationQueue.isEmpty else {
+            restorationComplete = true
+            return nil
+        }
+        let url = restorationQueue.removeFirst()
+        if restorationQueue.isEmpty {
+            restorationComplete = true
+        }
+        return url
     }
 
     /// Returns true only once — the first caller becomes responsible for opening extra windows.
