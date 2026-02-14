@@ -5,10 +5,13 @@ import UniformTypeIdentifiers
 struct FolderSelectionView: View {
     var windowState: WindowState
     var recentFoldersStore: RecentFoldersStore
+    @State private var suggestedFolders: [URL] = []
 
     var body: some View {
+        ScrollView {
         VStack(spacing: 24) {
             Spacer()
+                .frame(height: 20)
 
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 48))
@@ -52,10 +55,44 @@ struct FolderSelectionView: View {
                 .frame(maxWidth: 400)
             }
 
+            if !suggestedFolders.isEmpty {
+                Divider()
+                    .frame(maxWidth: 300)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Claude Sessions Found")
+                        .font(.headline)
+                        .padding(.bottom, 4)
+
+                    ForEach(suggestedFolders, id: \.path) { url in
+                        Button {
+                            selectFolder(url)
+                        } label: {
+                            HStack {
+                                Image(systemName: "bubble.left")
+                                Text(url.lastPathComponent)
+                                Spacer()
+                                Text(url.deletingLastPathComponent().path)
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 2)
+                    }
+                }
+                .frame(maxWidth: 400)
+            }
+
             Spacer()
+                .frame(height: 20)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .padding()
+        }
+        .task {
+            suggestedFolders = loadSuggestedFolders()
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
@@ -83,5 +120,33 @@ struct FolderSelectionView: View {
     private func selectFolder(_ url: URL) {
         recentFoldersStore.addFolder(url)
         windowState.selectFolder(url)
+    }
+
+    private func loadSuggestedFolders() -> [URL] {
+        let historyFile = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude/history.jsonl")
+        guard let data = try? Data(contentsOf: historyFile),
+              let text = String(data: data, encoding: .utf8) else {
+            return []
+        }
+
+        let recentPaths = Set(recentFoldersStore.recentFolders.map(\.path))
+        var seen = Set<String>()
+        var folders: [URL] = []
+
+        for line in text.components(separatedBy: .newlines) where !line.isEmpty {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let project = json["project"] as? String,
+                  !recentPaths.contains(project),
+                  !seen.contains(project),
+                  FileManager.default.fileExists(atPath: project) else {
+                continue
+            }
+            seen.insert(project)
+            folders.append(URL(fileURLWithPath: project))
+        }
+
+        return folders
     }
 }
