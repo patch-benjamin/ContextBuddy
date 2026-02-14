@@ -4,6 +4,8 @@ struct TabContainerView: View {
     @Bindable var windowState: WindowState
     @State private var tabPendingClose: TabInfo?
     @State private var loadingTabs: Set<UUID> = []
+    @State private var composeExpanded = false
+    @State private var terminalRefs: [UUID: TerminalRef] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -100,6 +102,13 @@ struct TabContainerView: View {
         }
     }
 
+    private func terminalRef(for tabID: UUID) -> TerminalRef {
+        if let existing = terminalRefs[tabID] { return existing }
+        let ref = TerminalRef()
+        DispatchQueue.main.async { terminalRefs[tabID] = ref }
+        return ref
+    }
+
     @ViewBuilder
     private func tabView(for tab: TabInfo, folderURL: URL) -> some View {
         switch tab.phase {
@@ -109,16 +118,49 @@ struct TabContainerView: View {
                 windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label)
             }
         case .running(let sessionId):
-            ZStack {
-                TerminalSessionView(folderURL: folderURL, sessionId: sessionId) {
-                    loadingTabs.remove(tab.id)
-                }
-                .onAppear { loadingTabs.insert(tab.id) }
+            let ref = terminalRef(for: tab.id)
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottomTrailing) {
+                    ZStack {
+                        TerminalSessionView(
+                            folderURL: folderURL,
+                            sessionId: sessionId,
+                            onFirstOutput: { loadingTabs.remove(tab.id) },
+                            terminalRef: ref
+                        )
+                        .onAppear { loadingTabs.insert(tab.id) }
 
-                if loadingTabs.contains(tab.id) {
-                    Color.black
-                    ProgressView("Launching session…")
-                        .controlSize(.large)
+                        if loadingTabs.contains(tab.id) {
+                            Color.black
+                            ProgressView("Launching session…")
+                                .controlSize(.large)
+                        }
+                    }
+
+                    if !composeExpanded {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                composeExpanded = true
+                            }
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                                .font(.body)
+                                .frame(width: 32, height: 32)
+                                .background(.ultraThinMaterial)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(8)
+                    }
+                }
+
+                if composeExpanded {
+                    ComposeView(
+                        onSubmit: { text in
+                            ref.sendText(text)
+                        },
+                        isExpanded: $composeExpanded
+                    )
                 }
             }
         }
