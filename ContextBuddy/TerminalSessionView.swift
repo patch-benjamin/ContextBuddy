@@ -26,30 +26,43 @@ class TerminalRef {
         guard let terminalView else { return nil }
         let terminal = terminalView.getTerminal()
 
-        // Claude CLI's TUI hides the real cursor; scan the buffer for the prompt line
-        var inputText: String?
+        // Claude CLI's TUI hides the real cursor; scan the buffer for the prompt line.
+        // Input may wrap across multiple lines between ─── dividers.
+        var inputLines: [String] = []
+        var foundPrompt = false
 
         for row in 0..<terminal.rows {
             guard let line = terminal.getLine(row: row) else { continue }
             let text = line.translateToString(trimRight: true)
-            guard !text.isEmpty else { continue }
 
-            // Check for ❯ character (U+276F) — Claude CLI's input prompt
-            if let idx = text.firstIndex(of: "\u{276F}") {
-                let afterSymbol = text[text.index(after: idx)...]
-                    .trimmingCharacters(in: .whitespaces)
-                if !afterSymbol.isEmpty {
-                    inputText = afterSymbol
+            if !foundPrompt {
+                // Look for ❯ character (U+276F) — Claude CLI's input prompt
+                if let idx = text.firstIndex(of: "\u{276F}") {
+                    let afterSymbol = text[text.index(after: idx)...]
+                        .trimmingCharacters(in: .whitespaces)
+                    if !afterSymbol.isEmpty {
+                        inputLines.append(afterSymbol)
+                    }
+                    foundPrompt = true
                 }
-                break
+            } else {
+                // Collect continuation lines until we hit a divider (───) or empty line
+                if text.hasPrefix("─") || text.isEmpty {
+                    break
+                }
+                let trimmed = text.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty {
+                    inputLines.append(trimmed)
+                }
             }
         }
 
-        guard let grabbed = inputText else { return nil }
+        let grabbed = inputLines.joined(separator: "\n")
+        guard !grabbed.isEmpty else { return nil }
 
-        // Clear by sending one backspace (0x7F) per character
-        let backspaces = Array(repeating: UInt8(0x7F), count: grabbed.count)
-        terminalView.send(source: terminalView, data: backspaces[...])
+        // Clear input with Ctrl+C — works regardless of cursor position or text length
+        let ctrlC: [UInt8] = [0x03]
+        terminalView.send(source: terminalView, data: ctrlC[...])
 
         return grabbed
     }
