@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 struct FolderSelectionView: View {
     var windowState: WindowState
@@ -55,6 +56,16 @@ struct FolderSelectionView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            guard let provider = providers.first else { return false }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                guard let url, url.hasDirectoryPath else { return }
+                DispatchQueue.main.async {
+                    selectFolder(url)
+                }
+            }
+            return true
+        }
     }
 
     private func openFolderPanel() {
