@@ -25,6 +25,11 @@ final class RecentFoldersStore {
         saveBookmarks()
     }
 
+    func removeFolder(_ url: URL) {
+        recentFolders.removeAll { $0.path == url.path }
+        saveBookmarks()
+    }
+
     // MARK: - Security-Scoped Bookmarks
 
     private func saveBookmarks() {

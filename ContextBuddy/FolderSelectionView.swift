@@ -5,7 +5,12 @@ import UniformTypeIdentifiers
 struct FolderSelectionView: View {
     var windowState: WindowState
     var recentFoldersStore: RecentFoldersStore
-    @State private var suggestedFolders: [URL] = []
+    @State private var allSessionFolders: [URL] = []
+
+    private var suggestedFolders: [URL] {
+        let recentPaths = Set(recentFoldersStore.recentFolders.map(\.path))
+        return allSessionFolders.filter { !recentPaths.contains($0.path) }
+    }
 
     var body: some View {
         ScrollView {
@@ -35,22 +40,32 @@ struct FolderSelectionView: View {
                         .font(.headline)
                         .padding(.bottom, 4)
 
-                    ForEach(recentFoldersStore.recentFolders, id: \.path) { url in
-                        Button {
-                            selectFolder(url)
-                        } label: {
-                            HStack {
-                                Image(systemName: "folder")
-                                Text(url.lastPathComponent)
-                                Spacer()
-                                Text(url.deletingLastPathComponent().path)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                    List {
+                        ForEach(recentFoldersStore.recentFolders, id: \.path) { url in
+                            Button {
+                                selectFolder(url)
+                            } label: {
+                                HStack {
+                                    Image(systemName: "folder")
+                                    Text(url.lastPathComponent)
+                                    Spacer()
+                                    Text(url.deletingLastPathComponent().path)
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .onDelete { offsets in
+                            for index in offsets {
+                                let url = recentFoldersStore.recentFolders[index]
+                                recentFoldersStore.removeFolder(url)
                             }
                         }
-                        .buttonStyle(.plain)
-                        .padding(.vertical, 2)
                     }
+                    .listStyle(.plain)
+                    .frame(height: CGFloat(min(recentFoldersStore.recentFolders.count, 10)) * 28)
                 }
                 .frame(maxWidth: 400)
             }
@@ -64,22 +79,26 @@ struct FolderSelectionView: View {
                         .font(.headline)
                         .padding(.bottom, 4)
 
-                    ForEach(suggestedFolders, id: \.path) { url in
-                        Button {
-                            selectFolder(url)
-                        } label: {
-                            HStack {
-                                Image(systemName: "bubble.left")
-                                Text(url.lastPathComponent)
-                                Spacer()
-                                Text(url.deletingLastPathComponent().path)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                    List {
+                        ForEach(suggestedFolders, id: \.path) { url in
+                            Button {
+                                selectFolder(url)
+                            } label: {
+                                HStack {
+                                    Image(systemName: "bubble.left")
+                                    Text(url.lastPathComponent)
+                                    Spacer()
+                                    Text(url.deletingLastPathComponent().path)
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                        .padding(.vertical, 2)
                     }
+                    .listStyle(.plain)
+                    .frame(height: CGFloat(min(suggestedFolders.count, 10)) * 28)
                 }
                 .frame(maxWidth: 400)
             }
@@ -91,7 +110,7 @@ struct FolderSelectionView: View {
         .padding()
         }
         .task {
-            suggestedFolders = loadSuggestedFolders()
+            allSessionFolders = loadAllSessionFolders()
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let provider = providers.first else { return false }
@@ -122,7 +141,7 @@ struct FolderSelectionView: View {
         windowState.selectFolder(url)
     }
 
-    private func loadSuggestedFolders() -> [URL] {
+    private func loadAllSessionFolders() -> [URL] {
         let historyFile = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/history.jsonl")
         guard let data = try? Data(contentsOf: historyFile),
@@ -130,7 +149,6 @@ struct FolderSelectionView: View {
             return []
         }
 
-        let recentPaths = Set(recentFoldersStore.recentFolders.map(\.path))
         var seen = Set<String>()
         var folders: [URL] = []
 
@@ -138,7 +156,6 @@ struct FolderSelectionView: View {
             guard let lineData = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
                   let project = json["project"] as? String,
-                  !recentPaths.contains(project),
                   !seen.contains(project),
                   FileManager.default.fileExists(atPath: project) else {
                 continue
@@ -150,3 +167,4 @@ struct FolderSelectionView: View {
         return folders
     }
 }
+
