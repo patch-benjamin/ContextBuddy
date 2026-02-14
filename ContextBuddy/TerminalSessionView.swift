@@ -7,6 +7,11 @@ class TerminalRef {
     func sendText(_ text: String) {
         terminalView?.sendText(text)
     }
+
+    func focusTerminal() {
+        guard let terminalView else { return }
+        terminalView.window?.makeFirstResponder(terminalView)
+    }
 }
 
 struct TerminalSessionView: NSViewRepresentable {

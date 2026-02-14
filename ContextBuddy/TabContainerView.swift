@@ -36,6 +36,11 @@ struct TabContainerView: View {
                 composeExpanded.toggle()
             }
         }
+        .onChange(of: composeExpanded) { oldValue, newValue in
+            if oldValue && !newValue {
+                focusSelectedTerminal()
+            }
+        }
     }
 
     private var tabBar: some View {
@@ -107,6 +112,14 @@ struct TabContainerView: View {
         }
     }
 
+    private func focusSelectedTerminal() {
+        guard let tabID = windowState.selectedTabID,
+              let ref = terminalRefs[tabID] else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            ref.focusTerminal()
+        }
+    }
+
     private func terminalRef(for tabID: UUID) -> TerminalRef {
         if let existing = terminalRefs[tabID] { return existing }
         let ref = TerminalRef()
@@ -130,7 +143,12 @@ struct TabContainerView: View {
                         TerminalSessionView(
                             folderURL: folderURL,
                             sessionId: sessionId,
-                            onFirstOutput: { loadingTabs.remove(tab.id) },
+                            onFirstOutput: {
+                                loadingTabs.remove(tab.id)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                    ref.focusTerminal()
+                                }
+                            },
                             terminalRef: ref
                         )
                         .onAppear { loadingTabs.insert(tab.id) }
