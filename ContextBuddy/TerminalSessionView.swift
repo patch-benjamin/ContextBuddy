@@ -12,6 +12,12 @@ class TerminalRef {
         guard let terminalView else { return }
         terminalView.window?.makeFirstResponder(terminalView)
     }
+
+    func pasteText(_ text: String) {
+        guard let terminalView else { return }
+        let data = Array(text.utf8)[...]
+        terminalView.send(source: terminalView, data: data)
+    }
 }
 
 struct TerminalSessionView: NSViewRepresentable {

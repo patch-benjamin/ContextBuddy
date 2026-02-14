@@ -2,8 +2,9 @@ import SwiftUI
 
 struct ComposeView: View {
     let onSubmit: (String) -> Void
+    var onDismiss: ((String) -> Void)?
     @Binding var isExpanded: Bool
-    @State private var text = ""
+    @Binding var text: String
     @State private var height: CGFloat = 120
     @GestureState private var dragOffset: CGFloat = 0
 
@@ -43,6 +44,17 @@ struct ComposeView: View {
         text = ""
     }
 
+    private func dismiss() {
+        let current = text
+        text = ""
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isExpanded = false
+        }
+        if !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            onDismiss?(current)
+        }
+    }
+
     private var editorArea: some View {
         VStack(spacing: 0) {
             ComposeTextEditor(text: $text, onSubmit: submit)
@@ -50,9 +62,7 @@ struct ComposeView: View {
 
             HStack {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isExpanded = false
-                    }
+                    dismiss()
                 } label: {
                     Image(systemName: "chevron.down")
                         .font(.body)

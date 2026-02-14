@@ -5,6 +5,7 @@ struct TabContainerView: View {
     @State private var tabPendingClose: TabInfo?
     @State private var loadingTabs: Set<UUID> = []
     @State private var composeExpandedTabs: Set<UUID> = []
+    @State private var composeTexts: [UUID: String] = [:]
     @State private var terminalRefs: [UUID: TerminalRef] = [:]
 
     private var isComposeExpanded: Bool {
@@ -70,7 +71,14 @@ struct TabContainerView: View {
         guard let tabID = windowState.selectedTabID else { return }
         let wasExpanded = composeExpandedTabs.contains(tabID)
         if wasExpanded {
+            // Transfer text to terminal before closing
+            let text = composeTexts[tabID] ?? ""
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            composeTexts[tabID] = ""
             composeExpandedTabs.remove(tabID)
+            if !trimmed.isEmpty, let ref = terminalRefs[tabID] {
+                ref.pasteText(trimmed)
+            }
             focusActiveInput()
         } else {
             composeExpandedTabs.insert(tabID)
@@ -237,6 +245,9 @@ struct TabContainerView: View {
                         onSubmit: { text in
                             ref.sendText(text)
                         },
+                        onDismiss: { text in
+                            ref.pasteText(text)
+                        },
                         isExpanded: Binding(
                             get: { composeExpandedTabs.contains(tab.id) },
                             set: { newValue in
@@ -247,6 +258,10 @@ struct TabContainerView: View {
                                     focusActiveInput()
                                 }
                             }
+                        ),
+                        text: Binding(
+                            get: { composeTexts[tab.id] ?? "" },
+                            set: { composeTexts[tab.id] = $0 }
                         )
                     )
                 }
