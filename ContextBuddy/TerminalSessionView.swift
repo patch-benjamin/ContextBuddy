@@ -5,6 +5,7 @@ struct TerminalSessionView: NSViewRepresentable {
     let folderURL: URL
     var sessionId: String?
     var onFirstOutput: (() -> Void)?
+    @AppStorage("terminalFontSize") private var fontSize: Double = 13
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onFirstOutput: onFirstOutput)
@@ -26,7 +27,12 @@ struct TerminalSessionView: NSViewRepresentable {
         return terminalView
     }
 
-    func updateNSView(_ nsView: ObservableTerminalView, context: Context) {}
+    func updateNSView(_ nsView: ObservableTerminalView, context: Context) {
+        let newFont = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
+        if nsView.font.pointSize != newFont.pointSize {
+            nsView.font = newFont
+        }
+    }
 
     class Coordinator {
         var onFirstOutput: (() -> Void)?

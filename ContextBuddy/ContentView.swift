@@ -6,6 +6,11 @@ struct ContentView: View {
     var openWindowsStore: OpenWindowsStore
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("terminalFontSize") private var fontSize: Double = 13
+
+    private var uiFontSize: CGFloat {
+        CGFloat(fontSize)
+    }
 
     var body: some View {
         Group {
@@ -18,6 +23,7 @@ struct ContentView: View {
                 TabContainerView(windowState: windowState)
             }
         }
+        .font(.system(size: uiFontSize))
         .focusedSceneValue(\.activeWindowState, windowState)
         .navigationTitle(windowState.folderURL?.lastPathComponent ?? "ContextBuddy")
         .frame(minWidth: 600, minHeight: 400)

@@ -18,6 +18,7 @@ struct ContextBuddyApp: App {
         }
         .commands {
             NewTabCommand()
+            FontSizeCommands()
         }
     }
 }
