@@ -4,8 +4,26 @@ struct TabContainerView: View {
     @Bindable var windowState: WindowState
     @State private var tabPendingClose: TabInfo?
     @State private var loadingTabs: Set<UUID> = []
-    @State private var composeExpanded = false
+    @State private var composeExpandedTabs: Set<UUID> = []
     @State private var terminalRefs: [UUID: TerminalRef] = [:]
+
+    private var isComposeExpanded: Bool {
+        guard let tabID = windowState.selectedTabID else { return false }
+        return composeExpandedTabs.contains(tabID)
+    }
+
+    private func setComposeExpanded(_ expanded: Bool) {
+        guard let tabID = windowState.selectedTabID else { return }
+        if expanded {
+            composeExpandedTabs.insert(tabID)
+        } else {
+            composeExpandedTabs.remove(tabID)
+        }
+    }
+
+    private func isComposeExpanded(for tabID: UUID) -> Bool {
+        composeExpandedTabs.contains(tabID)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,13 +51,29 @@ struct TabContainerView: View {
         }
         .focusedSceneValue(\.toggleCompose) {
             withAnimation(.easeInOut(duration: 0.2)) {
-                composeExpanded.toggle()
+                toggleCompose()
             }
         }
-        .onChange(of: composeExpanded) { oldValue, newValue in
-            if oldValue && !newValue {
-                focusSelectedTerminal()
-            }
+        .onChange(of: windowState.selectedTabID) { _, _ in
+            focusActiveInput()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
+            guard let window = notification.object as? NSWindow,
+                  let tabID = windowState.selectedTabID,
+                  let ref = terminalRefs[tabID],
+                  ref.terminalView?.window === window else { return }
+            focusActiveInput()
+        }
+    }
+
+    private func toggleCompose() {
+        guard let tabID = windowState.selectedTabID else { return }
+        let wasExpanded = composeExpandedTabs.contains(tabID)
+        if wasExpanded {
+            composeExpandedTabs.remove(tabID)
+            focusActiveInput()
+        } else {
+            composeExpandedTabs.insert(tabID)
         }
     }
 
@@ -112,11 +146,31 @@ struct TabContainerView: View {
         }
     }
 
-    private func focusSelectedTerminal() {
+    private func focusActiveInput() {
         guard let tabID = windowState.selectedTabID,
               let ref = terminalRefs[tabID] else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            ref.focusTerminal()
+            if composeExpandedTabs.contains(tabID) {
+                if let window = ref.terminalView?.window {
+                    focusComposeField(in: window)
+                }
+            } else {
+                ref.focusTerminal()
+            }
+        }
+    }
+
+    private func focusComposeField(in window: NSWindow) {
+        func findTextView(in view: NSView) -> SubmittableTextView? {
+            if let textView = view as? SubmittableTextView { return textView }
+            for subview in view.subviews {
+                if let found = findTextView(in: subview) { return found }
+            }
+            return nil
+        }
+        if let contentView = window.contentView,
+           let textView = findTextView(in: contentView) {
+            window.makeFirstResponder(textView)
         }
     }
 
@@ -137,6 +191,7 @@ struct TabContainerView: View {
             }
         case .running(let sessionId):
             let ref = terminalRef(for: tab.id)
+            let expanded = isComposeExpanded(for: tab.id)
             VStack(spacing: 0) {
                 ZStack(alignment: .bottomTrailing) {
                     ZStack {
@@ -160,10 +215,10 @@ struct TabContainerView: View {
                         }
                     }
 
-                    if !composeExpanded {
+                    if !expanded {
                         Button {
                             withAnimation(.easeInOut(duration: 0.2)) {
-                                composeExpanded = true
+                                _ = composeExpandedTabs.insert(tab.id)
                             }
                         } label: {
                             Image(systemName: "square.and.pencil")
@@ -177,12 +232,22 @@ struct TabContainerView: View {
                     }
                 }
 
-                if composeExpanded {
+                if expanded {
                     ComposeView(
                         onSubmit: { text in
                             ref.sendText(text)
                         },
-                        isExpanded: $composeExpanded
+                        isExpanded: Binding(
+                            get: { composeExpandedTabs.contains(tab.id) },
+                            set: { newValue in
+                                if newValue {
+                                    composeExpandedTabs.insert(tab.id)
+                                } else {
+                                    composeExpandedTabs.remove(tab.id)
+                                    focusActiveInput()
+                                }
+                            }
+                        )
                     )
                 }
             }
