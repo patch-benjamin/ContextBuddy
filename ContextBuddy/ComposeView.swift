@@ -36,11 +36,16 @@ struct ComposeView: View {
             )
     }
 
+    private func submit() {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        onSubmit(trimmed)
+        text = ""
+    }
+
     private var editorArea: some View {
         VStack(spacing: 0) {
-            TextEditor(text: $text)
-                .font(.system(.body, design: .monospaced))
-                .scrollContentBackground(.hidden)
+            ComposeTextEditor(text: $text, onSubmit: submit)
                 .padding(8)
 
             HStack {
@@ -57,12 +62,7 @@ struct ComposeView: View {
 
                 Spacer()
 
-                Button {
-                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty else { return }
-                    onSubmit(trimmed)
-                    text = ""
-                } label: {
+                Button(action: submit) {
                     HStack(spacing: 4) {
                         Text("Send")
                         Image(systemName: "paperplane.fill")
@@ -75,6 +75,85 @@ struct ComposeView: View {
             }
             .padding(8)
         }
+    }
+}
+
+// MARK: - NSTextView wrapper with Enter-to-submit
+
+struct ComposeTextEditor: NSViewRepresentable {
+    @Binding var text: String
+    var onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, onSubmit: onSubmit)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        let textView = SubmittableTextView()
+        textView.delegate = context.coordinator
+        textView.submitHandler = onSubmit
+        textView.isRichText = false
+        textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.allowsUndo = true
+        textView.textContainerInset = NSSize(width: 0, height: 2)
+        textView.backgroundColor = .clear
+        textView.drawsBackground = false
+        textView.autoresizingMask = [.width, .height]
+
+        scrollView.documentView = textView
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.drawsBackground = false
+
+        // Auto-focus
+        DispatchQueue.main.async {
+            textView.window?.makeFirstResponder(textView)
+        }
+
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        guard let textView = scrollView.documentView as? SubmittableTextView else { return }
+        if textView.string != text {
+            textView.string = text
+        }
+        textView.submitHandler = onSubmit
+    }
+
+    class Coordinator: NSObject, NSTextViewDelegate {
+        @Binding var text: String
+        var onSubmit: () -> Void
+
+        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
+            _text = text
+            self.onSubmit = onSubmit
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            text = textView.string
+        }
+    }
+}
+
+class SubmittableTextView: NSTextView {
+    var submitHandler: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        let isEnter = event.keyCode == 36
+        let hasModifier = event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.control)
+
+        if isEnter && !hasModifier {
+            submitHandler?()
+            return
+        }
+
+        super.keyDown(with: event)
     }
 }
 
