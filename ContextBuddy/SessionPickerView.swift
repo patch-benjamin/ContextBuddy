@@ -218,7 +218,7 @@ private struct SessionRow: View {
                 if let pct = session.contextPercentLeft {
                     divider
                     Text("\(pct)% context left")
-                        .foregroundStyle(pct < 20 ? .red : .secondary)
+                        .foregroundStyle(pct > 60 ? .green : pct > 30 ? .yellow : .red)
                 }
 
                 if let branch = session.gitBranch {
