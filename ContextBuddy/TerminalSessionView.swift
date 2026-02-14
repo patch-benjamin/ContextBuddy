@@ -18,6 +18,41 @@ class TerminalRef {
         let data = Array(text.utf8)[...]
         terminalView.send(source: terminalView, data: data)
     }
+
+    /// Read the current input text from the terminal and clear it.
+    /// Scans the terminal buffer for Claude CLI's input prompt (❯).
+    /// Returns the text that was grabbed, or nil if nothing found.
+    func grabInputText() -> String? {
+        guard let terminalView else { return nil }
+        let terminal = terminalView.getTerminal()
+
+        // Claude CLI's TUI hides the real cursor; scan the buffer for the prompt line
+        var inputText: String?
+
+        for row in 0..<terminal.rows {
+            guard let line = terminal.getLine(row: row) else { continue }
+            let text = line.translateToString(trimRight: true)
+            guard !text.isEmpty else { continue }
+
+            // Check for ❯ character (U+276F) — Claude CLI's input prompt
+            if let idx = text.firstIndex(of: "\u{276F}") {
+                let afterSymbol = text[text.index(after: idx)...]
+                    .trimmingCharacters(in: .whitespaces)
+                if !afterSymbol.isEmpty {
+                    inputText = afterSymbol
+                }
+                break
+            }
+        }
+
+        guard let grabbed = inputText else { return nil }
+
+        // Clear by sending one backspace (0x7F) per character
+        let backspaces = Array(repeating: UInt8(0x7F), count: grabbed.count)
+        terminalView.send(source: terminalView, data: backspaces[...])
+
+        return grabbed
+    }
 }
 
 struct TerminalSessionView: NSViewRepresentable {

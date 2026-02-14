@@ -81,6 +81,10 @@ struct TabContainerView: View {
             }
             focusActiveInput()
         } else {
+            // Grab in-progress text from terminal before opening compose
+            if let ref = terminalRefs[tabID], let grabbed = ref.grabInputText() {
+                composeTexts[tabID] = grabbed
+            }
             composeExpandedTabs.insert(tabID)
         }
     }
@@ -225,6 +229,10 @@ struct TabContainerView: View {
 
                     if !expanded {
                         Button {
+                            // Grab in-progress text from terminal before opening compose
+                            if let grabbed = ref.grabInputText() {
+                                composeTexts[tab.id] = grabbed
+                            }
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 _ = composeExpandedTabs.insert(tab.id)
                             }
