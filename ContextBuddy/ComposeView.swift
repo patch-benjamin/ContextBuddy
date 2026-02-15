@@ -112,12 +112,20 @@ struct ComposeTextEditor: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 0, height: 2)
         textView.backgroundColor = .clear
         textView.drawsBackground = false
+        textView.insertionPointColor = .white
+        textView.textColor = .white
         textView.autoresizingMask = [.width, .height]
 
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.drawsBackground = false
+
+        // Set initial text and cursor at end
+        if !text.isEmpty {
+            textView.string = text
+            textView.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+        }
 
         // Auto-focus
         DispatchQueue.main.async {
@@ -131,6 +139,9 @@ struct ComposeTextEditor: NSViewRepresentable {
         guard let textView = scrollView.documentView as? SubmittableTextView else { return }
         if textView.string != text {
             textView.string = text
+            // Place cursor at end when text changes externally
+            textView.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+            textView.scrollRangeToVisible(NSRange(location: text.utf16.count, length: 0))
         }
         textView.submitHandler = onSubmit
     }

@@ -28,29 +28,41 @@ class TerminalRef {
 
         // Claude CLI's TUI hides the real cursor; scan the buffer for the prompt line.
         // Input may wrap across multiple lines between ─── dividers.
-        var inputLines: [String] = []
-        var foundPrompt = false
-
+        // Find the input area: it's between the last two ─── divider lines.
+        // The active prompt (❯) is on the first line after the top divider.
+        var dividerRows: [Int] = []
         for row in 0..<terminal.rows {
             guard let line = terminal.getLine(row: row) else { continue }
             let text = line.translateToString(trimRight: true)
+            if text.hasPrefix("─") && text.count > 10 {
+                dividerRows.append(row)
+            }
+        }
 
-            if !foundPrompt {
-                // Look for ❯ character (U+276F) — Claude CLI's input prompt
+        // We need at least 2 dividers to identify the input area
+        guard dividerRows.count >= 2 else { return nil }
+        let topDivider = dividerRows[dividerRows.count - 2]
+        let bottomDivider = dividerRows[dividerRows.count - 1]
+
+        // Collect lines between the dividers
+        var inputLines: [String] = []
+        for row in (topDivider + 1)..<bottomDivider {
+            guard let line = terminal.getLine(row: row) else { continue }
+            let text = line.translateToString(trimRight: true)
+
+            if inputLines.isEmpty {
+                // First line should have the ❯ prompt
                 if let idx = text.firstIndex(of: "\u{276F}") {
                     let afterSymbol = text[text.index(after: idx)...]
                         .trimmingCharacters(in: .whitespaces)
-                    if !afterSymbol.isEmpty {
-                        inputLines.append(afterSymbol)
-                    }
-                    foundPrompt = true
+                    inputLines.append(afterSymbol)
                 }
             } else {
-                // Collect continuation lines until we hit a divider (───) or empty line
-                if text.hasPrefix("─") || text.isEmpty {
-                    break
-                }
-                let trimmed = text.trimmingCharacters(in: .whitespaces)
+                // Only collect lines with actual content (skip TUI spacer rows)
+                // Also strip null bytes that SwiftTerm may include
+                let trimmed = text
+                    .replacingOccurrences(of: "\0", with: "")
+                    .trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty {
                     inputLines.append(trimmed)
                 }
@@ -58,6 +70,7 @@ class TerminalRef {
         }
 
         let grabbed = inputLines.joined(separator: "\n")
+
         guard !grabbed.isEmpty else { return nil }
 
         // Clear input with Ctrl+C — works regardless of cursor position or text length
