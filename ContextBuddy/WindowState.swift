@@ -9,6 +9,7 @@ struct TabInfo: Identifiable {
     let id: UUID
     var label: String
     var phase: TabPhase = .pickingSession
+    var sessionEntry: SessionEntry?
 }
 
 @Observable
@@ -38,9 +39,10 @@ final class WindowState {
         }
     }
 
-    func selectSession(tabID: UUID, sessionId: String?, label: String) {
+    func selectSession(tabID: UUID, sessionId: String?, label: String, session: SessionEntry? = nil) {
         guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
         tabs[index].phase = .running(sessionId: sessionId)
         tabs[index].label = label
+        tabs[index].sessionEntry = session
     }
 }

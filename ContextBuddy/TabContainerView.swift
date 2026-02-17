@@ -143,6 +143,25 @@ struct TabContainerView: View {
         .onTapGesture {
             windowState.selectedTabID = tab.id
         }
+        .help(tabTooltip(for: tab))
+    }
+
+    private func tabTooltip(for tab: TabInfo) -> String {
+        guard let entry = tab.sessionEntry else {
+            if case .pickingSession = tab.phase { return "Picking session…" }
+            return "New session"
+        }
+        var parts: [String] = [entry.display]
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        parts.append(formatter.localizedString(for: entry.timestamp, relativeTo: .now))
+        if let pct = entry.contextPercentLeft {
+            parts.append("\(pct)% context left")
+        }
+        if let branch = entry.gitBranch {
+            parts.append(branch)
+        }
+        return parts.joined(separator: "\n")
     }
 
     @ViewBuilder
@@ -198,8 +217,8 @@ struct TabContainerView: View {
     private func tabView(for tab: TabInfo, folderURL: URL) -> some View {
         switch tab.phase {
         case .pickingSession:
-            SessionPickerView(folderPath: folderURL.path) { sessionId, label in
-                windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label)
+            SessionPickerView(folderPath: folderURL.path) { sessionId, label, session in
+                windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label, session: session)
             }
         case .running(let sessionId):
             let ref = terminalRef(for: tab.id)

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SessionPickerView: View {
     let folderPath: String
-    let onSelect: (_ sessionId: String?, _ label: String) -> Void
+    let onSelect: (_ sessionId: String?, _ label: String, _ session: SessionEntry?) -> Void
 
     private var folderLabel: String {
         URL(fileURLWithPath: folderPath).lastPathComponent
@@ -68,7 +68,7 @@ struct SessionPickerView: View {
 
     private var newSessionButton: some View {
         Button {
-            onSelect(nil, folderLabel)
+            onSelect(nil, folderLabel, nil)
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus.circle.fill")
@@ -102,7 +102,7 @@ struct SessionPickerView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
-                    .onTapGesture { onSelect(session.id, String(session.display.prefix(30))) }
+                    .onTapGesture { onSelect(session.id, String(session.display.prefix(30)), session) }
 
                 if session.id != displayedSessions.last?.id {
                     Divider()
@@ -147,7 +147,7 @@ struct SessionPickerView: View {
                 Spacer()
 
                 Button {
-                    onSelect(nil, folderLabel)
+                    onSelect(nil, folderLabel, nil)
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus.circle.fill")
@@ -181,7 +181,7 @@ struct SessionPickerView: View {
                 List(displayedSessions) { session in
                     SessionRow(session: session)
                         .contentShape(Rectangle())
-                        .onTapGesture { onSelect(session.id, String(session.display.prefix(30))) }
+                        .onTapGesture { onSelect(session.id, String(session.display.prefix(30)), session) }
                 }
                 .listStyle(.plain)
             }
