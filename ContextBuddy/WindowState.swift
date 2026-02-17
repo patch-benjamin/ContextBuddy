@@ -25,7 +25,8 @@ final class WindowState {
     }
 
     func addTab() {
-        let tab = TabInfo(id: UUID(), label: "Tab \(tabs.count + 1)")
+        let label = folderURL?.lastPathComponent ?? "New Tab"
+        let tab = TabInfo(id: UUID(), label: label)
         tabs.append(tab)
         selectedTabID = tab.id
     }

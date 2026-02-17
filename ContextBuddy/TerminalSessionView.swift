@@ -99,11 +99,14 @@ struct TerminalSessionView: NSViewRepresentable {
         context.coordinator.terminalView = terminalView
         let path = folderURL.path
 
+        // Use full path to claude since login shells may not have ~/.local/bin in PATH
+        let claudePath = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/bin/claude").path
         let cmd: String
         if let sessionId {
-            cmd = "claude -r \(sessionId)"
+            cmd = "\(claudePath) -r \(sessionId)"
         } else {
-            cmd = "claude"
+            cmd = claudePath
         }
 
         terminalView.startProcess(executable: "/bin/zsh", args: ["-lc", "cd '\(path)' && \(cmd)"])

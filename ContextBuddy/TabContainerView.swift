@@ -197,8 +197,7 @@ struct TabContainerView: View {
     private func tabView(for tab: TabInfo, folderURL: URL) -> some View {
         switch tab.phase {
         case .pickingSession:
-            SessionPickerView(folderPath: folderURL.path) { sessionId in
-                let label = sessionId != nil ? "Resumed Session" : "New Session"
+            SessionPickerView(folderPath: folderURL.path) { sessionId, label in
                 windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label)
             }
         case .running(let sessionId):
