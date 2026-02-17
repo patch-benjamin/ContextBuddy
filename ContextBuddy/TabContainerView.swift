@@ -7,6 +7,7 @@ struct TabContainerView: View {
     @State private var composeExpandedTabs: Set<UUID> = []
     @State private var composeTexts: [UUID: String] = [:]
     @State private var terminalRefs: [UUID: TerminalRef] = [:]
+    @State private var composeDragging = false
 
     private var isComposeExpanded: Bool {
         guard let tabID = windowState.selectedTabID else { return false }
@@ -224,6 +225,10 @@ struct TabContainerView: View {
                             ProgressView("Launching session…")
                                 .controlSize(.large)
                         }
+
+                        if composeDragging {
+                            Color(nsColor: .windowBackgroundColor)
+                        }
                     }
 
                     if !expanded {
@@ -269,7 +274,8 @@ struct TabContainerView: View {
                         text: Binding(
                             get: { composeTexts[tab.id] ?? "" },
                             set: { composeTexts[tab.id] = $0 }
-                        )
+                        ),
+                        isDragging: $composeDragging
                     )
                 }
             }

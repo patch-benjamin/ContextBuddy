@@ -5,8 +5,9 @@ struct ComposeView: View {
     var onDismiss: ((String) -> Void)?
     @Binding var isExpanded: Bool
     @Binding var text: String
+    @Binding var isDragging: Bool
     @State private var height: CGFloat = 120
-    @GestureState private var dragOffset: CGFloat = 0
+    @State private var dragStartHeight: CGFloat = 0
 
     private let minHeight: CGFloat = 60
     private let maxHeight: CGFloat = 400
@@ -17,24 +18,32 @@ struct ComposeView: View {
             Divider()
             editorArea
         }
-        .frame(height: max(minHeight, min(maxHeight, height + dragOffset)))
+        .frame(height: height)
     }
 
     private var dragHandle: some View {
-        Rectangle()
-            .fill(Color.clear)
-            .frame(height: 6)
-            .contentShape(Rectangle())
-            .cursor(.resizeUpDown)
-            .gesture(
-                DragGesture()
-                    .updating($dragOffset) { value, state, _ in
-                        state = -value.translation.height
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(Color.secondary.opacity(0.5))
+                .frame(width: 36, height: 4)
+                .padding(.vertical, 5)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .cursor(.resizeUpDown)
+        .gesture(
+            DragGesture(coordinateSpace: .global)
+                .onChanged { value in
+                    if !isDragging {
+                        dragStartHeight = height
+                        isDragging = true
                     }
-                    .onEnded { value in
-                        height = max(minHeight, min(maxHeight, height - value.translation.height))
-                    }
-            )
+                    height = max(minHeight, min(maxHeight, dragStartHeight - value.translation.height))
+                }
+                .onEnded { _ in
+                    isDragging = false
+                }
+        )
     }
 
     private func submit() {
