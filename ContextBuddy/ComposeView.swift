@@ -29,8 +29,8 @@ struct ComposeView: View {
                 .padding(.vertical, 5)
         }
         .frame(maxWidth: .infinity)
+        .background(ResizeCursorView())
         .contentShape(Rectangle())
-        .cursor(.resizeUpDown)
         .gesture(
             DragGesture(coordinateSpace: .global)
                 .onChanged { value in
@@ -191,6 +191,23 @@ extension View {
     func cursor(_ cursor: NSCursor) -> some View {
         onHover { inside in
             if inside { cursor.push() } else { NSCursor.pop() }
+        }
+    }
+}
+
+struct ResizeCursorView: NSViewRepresentable {
+    func makeNSView(context: Context) -> CursorRectView {
+        CursorRectView()
+    }
+
+    func updateNSView(_ nsView: CursorRectView, context: Context) {
+        nsView.discardCursorRects()
+        nsView.resetCursorRects()
+    }
+
+    class CursorRectView: NSView {
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .resizeUpDown)
         }
     }
 }
