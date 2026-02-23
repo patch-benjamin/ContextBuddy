@@ -212,12 +212,23 @@ private struct SessionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(session.display)
-                .lineLimit(2)
+            if let first = session.firstMessage {
+                Text(first)
+                    .lineLimit(1)
+            } else {
+                Text(session.display)
+                    .lineLimit(1)
+            }
+
+            if let last = session.lastMessage, last != session.firstMessage {
+                Text(last)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+            }
 
             HStack(spacing: 6) {
                 Text("\(Self.relativeFormatter.localizedString(for: session.timestamp, relativeTo: .now)) - \(Self.dateFormatter.string(from: session.timestamp))")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.cyan)
 
                 if let pct = session.contextPercentLeft {
                     divider
@@ -228,11 +239,24 @@ private struct SessionRow: View {
                 if let branch = session.gitBranch {
                     divider
                     Label(branch, systemImage: "arrow.triangle.branch")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.purple)
                 }
             }
             .font(.caption)
         }
         .padding(.vertical, 2)
+        .help(tooltipText)
+    }
+
+    private var tooltipText: String {
+        var parts: [String] = [session.id]
+        parts.append("\(Self.relativeFormatter.localizedString(for: session.timestamp, relativeTo: .now)) - \(Self.dateFormatter.string(from: session.timestamp))")
+        if let pct = session.contextPercentLeft {
+            parts.append("\(pct)% context left")
+        }
+        if let branch = session.gitBranch {
+            parts.append(branch)
+        }
+        return parts.joined(separator: "\n")
     }
 }
