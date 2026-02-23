@@ -18,11 +18,50 @@ final class WindowState {
     private(set) var folderURL: URL?
     var tabs: [TabInfo] = []
     var selectedTabID: UUID?
+    /// Bumped on every mutation that should trigger a save.
+    var changeVersion: Int = 0
 
+    /// Called when user picks a folder for a new window. Creates one fresh picker tab.
     func selectFolder(_ url: URL) {
         guard folderURL == nil else { return }
         folderURL = url
         addTab()
+    }
+
+    /// Restore from saved state: sets folder and recreates tabs from snapshots.
+    func restoreFromSaved(_ saved: SavedWindow) {
+        guard folderURL == nil else { return }
+        folderURL = URL(fileURLWithPath: saved.folderPath)
+
+        if saved.tabs.isEmpty {
+            addTab()
+            return
+        }
+
+        for savedTab in saved.tabs {
+            let tab: TabInfo
+            if savedTab.isRunning {
+                tab = TabInfo(
+                    id: UUID(),
+                    label: savedTab.label,
+                    phase: .running(sessionId: savedTab.sessionId)
+                )
+            } else {
+                tab = TabInfo(
+                    id: UUID(),
+                    label: savedTab.label,
+                    phase: .pickingSession
+                )
+            }
+            tabs.append(tab)
+        }
+
+        // Restore selected tab
+        if let idx = saved.selectedTabIndex, idx >= 0, idx < tabs.count {
+            selectedTabID = tabs[idx].id
+        } else {
+            selectedTabID = tabs.first?.id
+        }
     }
 
     func addTab() {
@@ -30,6 +69,7 @@ final class WindowState {
         let tab = TabInfo(id: UUID(), label: label)
         tabs.append(tab)
         selectedTabID = tab.id
+        changeVersion += 1
     }
 
     func closeTab(id: UUID) {
@@ -37,6 +77,7 @@ final class WindowState {
         if selectedTabID == id {
             selectedTabID = tabs.last?.id
         }
+        changeVersion += 1
     }
 
     func selectSession(tabID: UUID, sessionId: String?, label: String, session: SessionEntry? = nil) {
@@ -44,5 +85,20 @@ final class WindowState {
         tabs[index].phase = .running(sessionId: sessionId)
         tabs[index].label = label
         tabs[index].sessionEntry = session
+        changeVersion += 1
+    }
+
+    /// Create a snapshot of current tabs for persistence.
+    func tabSnapshots() -> ([SavedTab], Int?) {
+        let saved = tabs.map { tab -> SavedTab in
+            switch tab.phase {
+            case .pickingSession:
+                return SavedTab(label: tab.label, sessionId: nil, isRunning: false)
+            case .running(let sessionId):
+                return SavedTab(label: tab.label, sessionId: sessionId, isRunning: true)
+            }
+        }
+        let selectedIndex = tabs.firstIndex(where: { $0.id == selectedTabID })
+        return (saved, selectedIndex)
     }
 }

@@ -30,11 +30,11 @@ struct ContentView: View {
         .task {
             guard windowState.folderURL == nil else { return }
 
-            if let url = openWindowsStore.claimRestorationFolder() {
-                recentFoldersStore.addFolder(url)
-                windowState.selectFolder(url)
+            if let saved = openWindowsStore.claimRestorationWindow() {
+                recentFoldersStore.addFolder(URL(fileURLWithPath: saved.folderPath))
+                windowState.restoreFromSaved(saved)
 
-                // Wait for other OS-restored windows to claim their folders
+                // Wait for other OS-restored windows to claim their slots
                 try? await Task.sleep(for: .milliseconds(300))
 
                 // Only one window opens extras (in case OS didn't restore enough)
@@ -55,10 +55,27 @@ struct ContentView: View {
         .onChange(of: windowState.folderURL) {
             if let url = windowState.folderURL {
                 openWindowsStore.registerWindow(id: windowState.id, folder: url)
+                saveTabState()
             }
+        }
+        .onChange(of: windowState.changeVersion) {
+            saveTabState()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            saveTabState()
         }
         .onDisappear {
             openWindowsStore.deregisterWindow(id: windowState.id)
         }
+    }
+
+    private func saveTabState() {
+        guard windowState.folderURL != nil else { return }
+        let (tabs, selectedIndex) = windowState.tabSnapshots()
+        openWindowsStore.updateWindowTabs(
+            id: windowState.id,
+            tabs: tabs,
+            selectedTabIndex: selectedIndex
+        )
     }
 }

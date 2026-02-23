@@ -1,14 +1,28 @@
 import Foundation
 import AppKit
 
+/// Snapshot of a single tab for persistence.
+struct SavedTab: Codable {
+    var label: String
+    var sessionId: String?   // nil = picker tab or new session
+    var isRunning: Bool       // true = was in .running phase
+}
+
+/// Snapshot of a single window for persistence.
+struct SavedWindow: Codable {
+    var folderPath: String
+    var tabs: [SavedTab]
+    var selectedTabIndex: Int?
+}
+
 @Observable
 final class OpenWindowsStore {
     static let shared = OpenWindowsStore()
 
-    private static let key = "openWindowFolderPaths"
+    private static let key = "openWindowState"
 
-    private var activeWindows: [UUID: URL] = [:]
-    private var restorationQueue: [URL] = []
+    private var activeWindows: [UUID: SavedWindow] = [:]
+    private var restorationQueue: [SavedWindow] = []
     private var isTerminating = false
     private var hasOpenedExtraWindows = false
 
@@ -16,9 +30,9 @@ final class OpenWindowsStore {
     private(set) var restorationComplete: Bool
 
     private init() {
-        let folders = Self.loadPaths()
-        restorationQueue = folders
-        restorationComplete = folders.isEmpty
+        let windows = Self.loadWindows()
+        restorationQueue = windows
+        restorationComplete = windows.isEmpty
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil,
@@ -28,16 +42,16 @@ final class OpenWindowsStore {
         }
     }
 
-    func claimRestorationFolder() -> URL? {
+    func claimRestorationWindow() -> SavedWindow? {
         guard !restorationQueue.isEmpty else {
             restorationComplete = true
             return nil
         }
-        let url = restorationQueue.removeFirst()
+        let window = restorationQueue.removeFirst()
         if restorationQueue.isEmpty {
             restorationComplete = true
         }
-        return url
+        return window
     }
 
     /// Returns true only once — the first caller becomes responsible for opening extra windows.
@@ -48,7 +62,18 @@ final class OpenWindowsStore {
     }
 
     func registerWindow(id: UUID, folder: URL) {
-        activeWindows[id] = folder
+        activeWindows[id] = SavedWindow(
+            folderPath: folder.path,
+            tabs: [],
+            selectedTabIndex: nil
+        )
+        save()
+    }
+
+    func updateWindowTabs(id: UUID, tabs: [SavedTab], selectedTabIndex: Int?) {
+        guard activeWindows[id] != nil else { return }
+        activeWindows[id]?.tabs = tabs
+        activeWindows[id]?.selectedTabIndex = selectedTabIndex
         save()
     }
 
@@ -59,14 +84,26 @@ final class OpenWindowsStore {
     }
 
     private func save() {
-        let paths = Array(activeWindows.values).map(\.path)
-        UserDefaults.standard.set(paths, forKey: Self.key)
+        let windows = Array(activeWindows.values)
+        guard let data = try? JSONEncoder().encode(windows) else { return }
+        UserDefaults.standard.set(data, forKey: Self.key)
     }
 
-    private static func loadPaths() -> [URL] {
-        guard let paths = UserDefaults.standard.stringArray(forKey: key) else { return [] }
-        return paths
-            .map { URL(fileURLWithPath: $0) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    private static func loadWindows() -> [SavedWindow] {
+        // Try new format first
+        if let data = UserDefaults.standard.data(forKey: key),
+           let windows = try? JSONDecoder().decode([SavedWindow].self, from: data) {
+            return windows.filter {
+                FileManager.default.fileExists(atPath: $0.folderPath)
+            }
+        }
+        // Migrate from legacy format (plain path strings)
+        if let paths = UserDefaults.standard.stringArray(forKey: "openWindowFolderPaths") {
+            UserDefaults.standard.removeObject(forKey: "openWindowFolderPaths")
+            return paths
+                .filter { FileManager.default.fileExists(atPath: $0) }
+                .map { SavedWindow(folderPath: $0, tabs: [], selectedTabIndex: nil) }
+        }
+        return []
     }
 }
