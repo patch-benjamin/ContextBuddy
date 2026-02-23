@@ -9,16 +9,25 @@ struct ComposeView: View {
     @State private var height: CGFloat = 120
     @State private var dragStartHeight: CGFloat = 0
 
-    private let minHeight: CGFloat = 60
+    private let minHeight: CGFloat = 44
     private let maxHeight: CGFloat = 400
+    private let compactThreshold: CGFloat = 70
+
+    private var isCompact: Bool { height < compactThreshold }
 
     var body: some View {
         VStack(spacing: 0) {
-            dragHandle
-            Divider()
-            editorArea
+            if !isCompact {
+                dragHandle
+                Divider()
+                editorArea
+            } else {
+                dragHandle
+                Divider()
+                compactBar
+            }
         }
-        .frame(height: height)
+        .frame(height: isCompact ? minHeight : height)
     }
 
     private var dragHandle: some View {
@@ -64,6 +73,30 @@ struct ComposeView: View {
         }
     }
 
+    private var compactBar: some View {
+        HStack(spacing: 4) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.body)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+
+            ComposeTextEditor(text: $text, onSubmit: submit, singleLine: true)
+
+            Button(action: submit) {
+                Image(systemName: "paperplane.fill")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+    }
+
     private var editorArea: some View {
         VStack(spacing: 0) {
             ComposeTextEditor(text: $text, onSubmit: submit)
@@ -102,6 +135,7 @@ struct ComposeView: View {
 struct ComposeTextEditor: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
+    var singleLine: Bool = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text, onSubmit: onSubmit)
@@ -126,9 +160,15 @@ struct ComposeTextEditor: NSViewRepresentable {
         textView.autoresizingMask = [.width, .height]
 
         scrollView.documentView = textView
-        scrollView.hasVerticalScroller = true
+        scrollView.hasVerticalScroller = !singleLine
         scrollView.hasHorizontalScroller = false
         scrollView.drawsBackground = false
+
+        if singleLine {
+            textView.isVerticallyResizable = false
+            textView.textContainer?.maximumNumberOfLines = 1
+            textView.textContainer?.widthTracksTextView = true
+        }
 
         // Set initial text and cursor at end
         if !text.isEmpty {
