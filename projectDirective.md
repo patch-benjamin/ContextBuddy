@@ -23,7 +23,7 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - The selected folder serves as the working directory for all Claude sessions (tabs) within that window.
 - Recently opened folders are **persisted across app launches**.
 - The window title displays the **folder name** (last path component) when a folder is selected. When no folder is selected, the title is **"ContextBuddy"**.
-- When the app is relaunched, it **restores all previously open windows** with their associated folders. Each restored window reopens with a single new tab (terminal sessions are not preserved across launches).
+- When the app is relaunched, it **restores all previously open windows** with their associated folders, **including all tabs each window had open**. Each restored tab resumes the Claude context/session it was running before the app was quit.
 
 ## Tabs
 
@@ -34,6 +34,9 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - Users can **close individual tabs**.
 - Closing a tab presents a **confirmation alert** only if the tab has an active terminal session. Tabs still on the session picker close silently.
 - The **tab bar is hidden** when only one tab is open.
+- Tab titles should be **descriptive** enough to identify the context at a glance.
+- Users can **rename tabs**. Custom names are persisted across app launches.
+- Hovering over a tab shows a **tooltip** with the same context details displayed in the session resume picker rows.
 - **Cmd+T** creates a new tab. A "New Tab" option is available in the File menu.
 
 ## Empty State (No Folder Selected)
@@ -43,7 +46,7 @@ When a new window is opened with no folder selected:
 - **No tab bar is shown.** Tabs cannot be created until a folder is selected.
 - The window displays:
   - An "Open Folder" button that opens a folder picker dialog.
-  - A list of **recently opened folders** (persisted across app launches) for quick selection.
+  - A list of **recently opened folders** (persisted across app launches) for quick selection. Rows can be **individually deleted**.
   - A list of **suggested folders** — folders on the computer that have existing Claude sessions but are not in recents.
   - **Drag and drop** is supported — dragging a folder from Finder onto the window selects it.
 - The view is **scrollable** if content exceeds the window height.
@@ -61,12 +64,17 @@ Once a folder is selected for a window:
 When a new tab is created (including the first tab after folder selection), it does **not** immediately launch a terminal shell. Instead, it shows a **session resume picker**:
 
 - The picker lists past Claude sessions for the window's folder, sourced from `~/.claude/history.jsonl` and per-session conversation files in `~/.claude/projects/`.
-- Each session row displays: the first message text (truncated), relative time ago with absolute date, context % remaining (color-coded: green >60%, yellow 31-60%, red ≤30%), and git branch badge. Metadata items are separated by | dividers.
+- Each session row displays two lines of message content: the **first message** of the context on top, and the **last message** below it (both truncated). Below that: relative time ago with absolute date, context % remaining (color-coded: green >60%, yellow 31-60%, red ≤30%), and git branch badge. Metadata items are separated by | dividers.
+- Metadata subtitles are **color-coded** by type: date in one color, context remaining in another, and branch in another, for easy visual distinction.
+- Hovering over a context row shows a **tooltip** with the context identifier and all metadata from the row.
+- Sessions can be **hidden** from the recent list. Hidden sessions are still visible when viewing all contexts.
+- The "all sessions" view does **not** expand to the full width of the available space.
 - A **search field** at the top filters sessions by text.
 - A prominent **"New Session"** button is always visible at the top.
 - Selecting a session launches `claude -r <sessionId>` in the terminal for that tab.
 - Selecting "New Session" launches `claude` (no resume flag) in the terminal.
 - The tab label updates to reflect the selected session's display text, or remains the default for new sessions.
+- When a context is loaded, the terminal must be **fully scrollable** to the very beginning of the session history.
 
 ## Font Size
 
@@ -77,7 +85,24 @@ When a new tab is created (including the first tab after folder selection), it d
 ## Compose Panel
 
 - A floating **pencil button** in the bottom-right corner of the terminal view toggles a compose text entry panel.
+- A **keyboard shortcut** also opens/focuses the compose panel.
 - The compose panel provides a monospaced text editor for writing longer messages.
-- The panel is **vertically resizable** by dragging its top edge.
-- A **Send button** submits the text to the active Claude session in the terminal.
+- The panel has a visible **grab bar** at its top edge for easy height adjustment.
+- The panel is **vertically resizable** by dragging the grab bar.
+- A **Send button** submits the text to the active Claude session in the terminal. **Enter** also submits; **Shift+Enter** and **Ctrl+Enter** insert a newline.
 - A **collapse button** hides the panel.
+- If the panel is dragged small enough, it **collapses into a single-line inline text field** positioned between the collapse button (left) and the send button (right).
+
+### Draft Text Syncing
+
+- When the compose panel is **opened**, any in-progress text typed in the terminal is grabbed and moved into the compose field, and cleared from the terminal.
+- When the compose panel is **dismissed**, its contents are pasted into the terminal (but not submitted), and cleared from the compose field.
+- Draft text only ever exists in **one place** — either the terminal or the compose panel — and transfers seamlessly when toggling.
+
+### Focus Management
+
+- Whenever a **tab becomes visible**, a **window becomes focused**, or a **tab becomes selected**, the active input for that tab is automatically focused. If the compose panel is open, the compose field is focused; otherwise the terminal is focused.
+- When the compose panel is **opened**, it receives focus immediately.
+- When the compose panel is **dismissed**, focus returns to the terminal.
+- After a **context is loaded** from the session picker, the terminal is focused immediately.
+- The user should **always be able to start typing immediately** without clicking.

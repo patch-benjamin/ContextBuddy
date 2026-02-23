@@ -5,7 +5,12 @@
 1. Font sizes should be adjustable. Cmd+ and Cmd- should adjust the font size.
 2. The sub-titles of each context row in the context list when creating a new tab should be color coded to easily distinguish between them. Date should be one color, context left should be another, and branch should be another.
 3. When loading a context it doesn't appear to be completely scrollable. It appears to stop several pages worth of scrolling up rather than allowing me to scroll all the way to the beginning of that context.
-4. On force quit, re-open not only the windows/folders that were open but also each tab the window had, resuming the context that was loaded on each tab before the app was quit.
+4. **Window & Tab State Restoration** — On quit, re-open all windows/folders with their tabs and resumed sessions:
+   - 4a. Extend `OpenWindowsStore` persistence to save per-window tab state (tab count, order, session IDs, custom names, selected tab ID) alongside folder URLs. Use a `Codable` struct instead of plain path strings.
+   - 4b. Save tab state on every meaningful change (tab added/closed/renamed, session selected, tab reordered) and on app termination (`willTerminateNotification`).
+   - 4c. On restoration, create tabs with their saved session IDs and auto-launch `claude -r <sessionId>` instead of showing the session picker. Tabs that had no session (were on the picker) should restore to the picker.
+   - 4d. Restore the previously selected/active tab per window.
+   - 4e. Handle edge cases: stale session IDs (session file deleted), missing folders, empty tab arrays (fall back to single picker tab).
 5. Add a text entry view at the bottom of the terminal view for writing longer messages. Include an expand/collapse button in the bottom right to toggle it. The text view should be vertically resizable by dragging its top edge. A submit button should take the text and paste it into Claude.
 6. Only show the close-tab confirmation alert if the tab has an active Claude session. If no session is running, close the tab silently.
 7. Allow folder drag and drop when a new window is created.
