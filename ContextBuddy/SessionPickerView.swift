@@ -186,6 +186,8 @@ struct SessionPickerView: View {
                 .listStyle(.plain)
             }
         }
+        .frame(maxWidth: 700)
+        .frame(maxWidth: .infinity)
     }
 }
 
