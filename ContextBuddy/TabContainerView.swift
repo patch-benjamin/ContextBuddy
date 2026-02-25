@@ -220,6 +220,14 @@ struct TabContainerView: View {
             SessionPickerView(folderPath: folderURL.path) { sessionId, label, session in
                 windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label, session: session)
             }
+            .focusable()
+            .onAppear {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    if let window = NSApp.keyWindow {
+                        window.makeFirstResponder(window.contentView)
+                    }
+                }
+            }
         case .running(let sessionId):
             let ref = terminalRef(for: tab.id)
             let expanded = isComposeExpanded(for: tab.id)

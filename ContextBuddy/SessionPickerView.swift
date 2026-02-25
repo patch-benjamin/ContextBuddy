@@ -84,6 +84,7 @@ struct SessionPickerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
         .padding(.bottom, 28)
     }
 
