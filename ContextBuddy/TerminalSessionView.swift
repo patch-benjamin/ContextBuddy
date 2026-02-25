@@ -94,6 +94,7 @@ struct TerminalSessionView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ObservableTerminalView {
         let terminalView = ObservableTerminalView(frame: .zero)
+        terminalView.getTerminal().buffer.changeHistorySize(10_000)
         terminalView.outputObserver = context.coordinator
         terminalRef?.terminalView = terminalView
         context.coordinator.terminalView = terminalView
@@ -166,7 +167,18 @@ class ObservableTerminalView: LocalProcessTerminalView {
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
+        // Check if user is scrolled away from the bottom before processing.
+        // If so, save yDisp and restore it after super auto-scrolls to bottom.
+        let userScrolledUp = canScroll && scrollPosition < 1.0
+        let savedYDisp = userScrolledUp ? getTerminal().buffer.yDisp : nil
+
         super.dataReceived(slice: slice)
+
+        // Restore scroll position before the queued display update fires.
+        if let savedYDisp {
+            getTerminal().buffer.yDisp = savedYDisp
+        }
+
         DispatchQueue.main.async { [weak self] in
             self?.outputObserver?.didReceiveData()
         }
