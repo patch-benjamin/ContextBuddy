@@ -8,6 +8,8 @@ struct TabContainerView: View {
     @State private var composeTexts: [UUID: String] = [:]
     @State private var terminalRefs: [UUID: TerminalRef] = [:]
     @State private var composeDragging = false
+    @State private var activityMonitors: [UUID: SessionActivityMonitor] = [:]
+    @State private var tabsWithUnreadCompletion: Set<UUID> = []
 
     private var isComposeExpanded: Bool {
         guard let tabID = windowState.selectedTabID else { return false }
@@ -56,7 +58,10 @@ struct TabContainerView: View {
                 toggleCompose()
             }
         }
-        .onChange(of: windowState.selectedTabID) { _, _ in
+        .onChange(of: windowState.selectedTabID) { _, newID in
+            if let newID {
+                tabsWithUnreadCompletion.remove(newID)
+            }
             focusActiveInput()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
@@ -113,7 +118,20 @@ struct TabContainerView: View {
     }
 
     private func tabButton(for tab: TabInfo) -> some View {
-        HStack(spacing: 4) {
+        let isMonitorActive = activityMonitors[tab.id]?.isActive == true
+        let hasUnread = tabsWithUnreadCompletion.contains(tab.id)
+
+        return HStack(spacing: 4) {
+            if isMonitorActive {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.7)
+            } else if hasUnread {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 6, height: 6)
+            }
+
             Text(tab.label)
                 .lineLimit(1)
 
@@ -144,6 +162,12 @@ struct TabContainerView: View {
             windowState.selectedTabID = tab.id
         }
         .help(tabTooltip(for: tab))
+        .onChange(of: isMonitorActive) { wasActive, nowActive in
+            // Transitioned from active → idle on a background tab
+            if wasActive && !nowActive && windowState.selectedTabID != tab.id {
+                tabsWithUnreadCompletion.insert(tab.id)
+            }
+        }
     }
 
     private func tabTooltip(for tab: TabInfo) -> String {
@@ -211,6 +235,18 @@ struct TabContainerView: View {
         }
     }
 
+    private func startActivityMonitor(for tabID: UUID, sessionId: String?) {
+        guard let sessionId, activityMonitors[tabID] == nil else { return }
+        let monitor = SessionActivityMonitor(sessionId: sessionId)
+        activityMonitors[tabID] = monitor
+        monitor.start()
+    }
+
+    private func stopActivityMonitor(for tabID: UUID) {
+        activityMonitors[tabID]?.stop()
+        activityMonitors.removeValue(forKey: tabID)
+    }
+
     private func terminalRef(for tabID: UUID) -> TerminalRef {
         if let existing = terminalRefs[tabID] { return existing }
         let ref = TerminalRef()
@@ -250,7 +286,13 @@ struct TabContainerView: View {
                             },
                             terminalRef: ref
                         )
-                        .onAppear { loadingTabs.insert(tab.id) }
+                        .onAppear {
+                            loadingTabs.insert(tab.id)
+                            startActivityMonitor(for: tab.id, sessionId: sessionId)
+                        }
+                        .onDisappear {
+                            stopActivityMonitor(for: tab.id)
+                        }
 
                         if loadingTabs.contains(tab.id) {
                             Color.black

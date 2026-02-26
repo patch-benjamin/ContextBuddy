@@ -40,6 +40,14 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - When Claude exits (e.g., the user quits with Ctrl+C), the terminal **remains as a live shell** in the tab's working directory. The user can continue using it as a normal terminal.
 - **Cmd+T** creates a new tab. A "New Tab" option is available in the File menu.
 
+## Tab Activity Indicators
+
+- Each tab monitors its Claude session's JSONL file (`~/.claude/projects/<encoded-folder>/<sessionId>.jsonl`) for write activity.
+- When the file has been modified recently (within ~3 seconds), the tab shows a **small spinning indicator** next to its label, indicating Claude is actively working.
+- When a tab transitions from active to idle while it is **not the selected tab**, a **dot badge** appears on the tab to indicate Claude finished. The badge clears when the user selects that tab.
+- Monitoring uses simple file modification time polling — no JSON parsing or terminal output parsing.
+- If the session ID is nil or the JSONL file cannot be found, no indicator is shown (graceful degradation).
+
 ## Empty State (No Folder Selected)
 
 When a new window is opened with no folder selected:
