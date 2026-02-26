@@ -6,14 +6,24 @@ struct ComposeView: View {
     @Binding var isExpanded: Bool
     @Binding var text: String
     @Binding var isDragging: Bool
-    @State private var height: CGFloat = 120
+    @State private var contentHeight: CGFloat = 20
+    @State private var userSetHeight: CGFloat?
     @State private var dragStartHeight: CGFloat = 0
 
     private let minHeight: CGFloat = 44
     private let maxHeight: CGFloat = 400
     private let compactThreshold: CGFloat = 70
+    private let buttonBarHeight: CGFloat = 44
+    private let editorPadding: CGFloat = 16 // 8 top + 8 bottom
+    private let dragHandleHeight: CGFloat = 15 // capsule + padding + divider
 
-    private var isCompact: Bool { height < compactThreshold }
+    private var effectiveHeight: CGFloat {
+        if let userSetHeight { return userSetHeight }
+        let autoHeight = contentHeight + buttonBarHeight + editorPadding + dragHandleHeight
+        return max(minHeight, min(maxHeight, autoHeight))
+    }
+
+    private var isCompact: Bool { effectiveHeight < compactThreshold }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,7 +37,7 @@ struct ComposeView: View {
                 compactBar
             }
         }
-        .frame(height: isCompact ? minHeight : height)
+        .frame(height: isCompact ? minHeight : effectiveHeight)
     }
 
     private var dragHandle: some View {
@@ -44,10 +54,11 @@ struct ComposeView: View {
             DragGesture(coordinateSpace: .global)
                 .onChanged { value in
                     if !isDragging {
-                        dragStartHeight = height
+                        dragStartHeight = effectiveHeight
                         isDragging = true
                     }
-                    height = max(minHeight, min(maxHeight, dragStartHeight - value.translation.height))
+                    let newHeight = max(minHeight, min(maxHeight, dragStartHeight - value.translation.height))
+                    userSetHeight = newHeight
                 }
                 .onEnded { _ in
                     isDragging = false
@@ -65,6 +76,8 @@ struct ComposeView: View {
     private func dismiss() {
         let current = text
         text = ""
+        userSetHeight = nil
+        contentHeight = 20
         withAnimation(.easeInOut(duration: 0.2)) {
             isExpanded = false
         }
@@ -84,7 +97,7 @@ struct ComposeView: View {
             }
             .buttonStyle(.plain)
 
-            ComposeTextEditor(text: $text, onSubmit: submit, singleLine: true)
+            ComposeTextEditor(text: $text, onSubmit: submit, onDismiss: dismiss, singleLine: true)
 
             Button(action: submit) {
                 Image(systemName: "paperplane.fill")
@@ -99,7 +112,9 @@ struct ComposeView: View {
 
     private var editorArea: some View {
         VStack(spacing: 0) {
-            ComposeTextEditor(text: $text, onSubmit: submit)
+            ComposeTextEditor(text: $text, onSubmit: submit, onDismiss: dismiss, onContentHeightChange: { newHeight in
+                    contentHeight = newHeight
+                })
                 .padding(8)
 
             HStack {
@@ -135,10 +150,12 @@ struct ComposeView: View {
 struct ComposeTextEditor: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
+    var onDismiss: (() -> Void)?
+    var onContentHeightChange: ((CGFloat) -> Void)?
     var singleLine: Bool = false
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, onSubmit: onSubmit)
+        Coordinator(text: $text, onSubmit: onSubmit, onContentHeightChange: onContentHeightChange)
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -146,6 +163,7 @@ struct ComposeTextEditor: NSViewRepresentable {
         let textView = SubmittableTextView()
         textView.delegate = context.coordinator
         textView.submitHandler = onSubmit
+        textView.dismissHandler = onDismiss
         textView.isRichText = false
         textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -176,6 +194,11 @@ struct ComposeTextEditor: NSViewRepresentable {
             textView.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
         }
 
+        // Report initial content height after layout
+        DispatchQueue.main.async {
+            context.coordinator.reportContentHeight(textView)
+        }
+
         // Auto-focus
         DispatchQueue.main.async {
             textView.window?.makeFirstResponder(textView)
@@ -193,28 +216,46 @@ struct ComposeTextEditor: NSViewRepresentable {
             textView.scrollRangeToVisible(NSRange(location: text.utf16.count, length: 0))
         }
         textView.submitHandler = onSubmit
+        textView.dismissHandler = onDismiss
     }
 
     class Coordinator: NSObject, NSTextViewDelegate {
         @Binding var text: String
         var onSubmit: () -> Void
+        var onContentHeightChange: ((CGFloat) -> Void)?
 
-        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
+        init(text: Binding<String>, onSubmit: @escaping () -> Void, onContentHeightChange: ((CGFloat) -> Void)?) {
             _text = text
             self.onSubmit = onSubmit
+            self.onContentHeightChange = onContentHeightChange
         }
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             text = textView.string
+            reportContentHeight(textView)
+        }
+
+        func reportContentHeight(_ textView: NSTextView) {
+            guard let layoutManager = textView.layoutManager,
+                  let textContainer = textView.textContainer else { return }
+            layoutManager.ensureLayout(for: textContainer)
+            let contentHeight = layoutManager.usedRect(for: textContainer).height + textView.textContainerInset.height * 2
+            onContentHeightChange?(contentHeight)
         }
     }
 }
 
 class SubmittableTextView: NSTextView {
     var submitHandler: (() -> Void)?
+    var dismissHandler: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { // Escape
+            dismissHandler?()
+            return
+        }
+
         let isEnter = event.keyCode == 36
         let hasModifier = event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.control)
 
