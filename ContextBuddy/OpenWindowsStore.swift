@@ -87,6 +87,7 @@ final class OpenWindowsStore {
         let windows = Array(activeWindows.values)
         guard let data = try? JSONEncoder().encode(windows) else { return }
         UserDefaults.standard.set(data, forKey: Self.key)
+        UserDefaults.standard.synchronize()
     }
 
     private static func loadWindows() -> [SavedWindow] {
