@@ -161,6 +161,11 @@ struct TabContainerView: View {
         if let branch = entry.gitBranch {
             parts.append(branch)
         }
+        if let last = entry.lastMessage {
+            parts.append("")
+            parts.append("Last message:")
+            parts.append(last)
+        }
         return parts.joined(separator: "\n")
     }
 

@@ -67,7 +67,8 @@ When a new tab is created (including the first tab after folder selection), it d
 - The picker lists past Claude sessions for the window's folder, sourced from `~/.claude/history.jsonl` and per-session conversation files in `~/.claude/projects/`.
 - Each session row displays two lines of message content: the **first message** of the context on top, and the **last message** below it (both truncated). Below that: relative time ago with absolute date, context % remaining (color-coded: green >60%, yellow 31-60%, red ≤30%), and git branch badge. Metadata items are separated by | dividers.
 - Metadata subtitles are **color-coded** by type: date in one color, context remaining in another, and branch in another, for easy visual distinction.
-- Hovering over a context row shows a **tooltip** with the context identifier and all metadata from the row.
+- Hovering over a context row shows a **tooltip** with the **full last message** (not truncated) and all metadata from the row.
+- An **info button** on each session row opens a **popover** listing all user-input messages from that context, displayed in chronological order in a scrollable list.
 - Sessions can be **hidden** from the recent list. Hidden sessions are still visible when viewing all contexts.
 - The "all sessions" view does **not** expand to the full width of the available space.
 - A **search field** at the top filters sessions by text.

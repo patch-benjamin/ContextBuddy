@@ -197,6 +197,8 @@ struct SessionPickerView: View {
 private struct SessionRow: View {
     let session: SessionEntry
 
+    @State private var showingMessages = false
+
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .abbreviated
@@ -214,38 +216,54 @@ private struct SessionRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let first = session.firstMessage {
-                Text(first)
-                    .lineLimit(1)
-            } else {
-                Text(session.display)
-                    .lineLimit(1)
-            }
-
-            if let last = session.lastMessage, last != session.firstMessage {
-                Text(last)
-                    .lineLimit(1)
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 6) {
-                Text("\(Self.relativeFormatter.localizedString(for: session.timestamp, relativeTo: .now)) - \(Self.dateFormatter.string(from: session.timestamp))")
-                    .foregroundStyle(.cyan)
-
-                if let pct = session.contextPercentLeft {
-                    divider
-                    Text("\(pct)% context left")
-                        .foregroundStyle(pct > 60 ? .green : pct > 30 ? .yellow : .red)
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let first = session.firstMessage {
+                    Text(first)
+                        .lineLimit(1)
+                } else {
+                    Text(session.display)
+                        .lineLimit(1)
                 }
 
-                if let branch = session.gitBranch {
-                    divider
-                    Label(branch, systemImage: "arrow.triangle.branch")
-                        .foregroundStyle(.purple)
+                if let last = session.lastMessage, last != session.firstMessage {
+                    Text(last)
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 6) {
+                    Text("\(Self.relativeFormatter.localizedString(for: session.timestamp, relativeTo: .now)) - \(Self.dateFormatter.string(from: session.timestamp))")
+                        .foregroundStyle(.cyan)
+
+                    if let pct = session.contextPercentLeft {
+                        divider
+                        Text("\(pct)% context left")
+                            .foregroundStyle(pct > 60 ? .green : pct > 30 ? .yellow : .red)
+                    }
+
+                    if let branch = session.gitBranch {
+                        divider
+                        Label(branch, systemImage: "arrow.triangle.branch")
+                            .foregroundStyle(.purple)
+                    }
+                }
+                .font(.caption)
+            }
+
+            if !session.allHumanMessages.isEmpty {
+                Button {
+                    showingMessages.toggle()
+                } label: {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showingMessages, arrowEdge: .trailing) {
+                    SessionMessagesPopover(messages: session.allHumanMessages)
                 }
             }
-            .font(.caption)
         }
         .padding(.vertical, 2)
         .help(tooltipText)
@@ -260,6 +278,37 @@ private struct SessionRow: View {
         if let branch = session.gitBranch {
             parts.append(branch)
         }
+        if let last = session.lastMessage {
+            parts.append("")
+            parts.append("Last message:")
+            parts.append(last)
+        }
         return parts.joined(separator: "\n")
+    }
+}
+
+// MARK: - Messages Popover
+
+private struct SessionMessagesPopover: View {
+    let messages: [String]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(messages.enumerated()), id: \.offset) { index, message in
+                    Text(message)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+
+                    if index < messages.count - 1 {
+                        Divider()
+                            .padding(.horizontal, 12)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .frame(idealWidth: 400, maxHeight: 500)
     }
 }
