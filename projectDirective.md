@@ -37,6 +37,7 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - Tab titles should be **descriptive** enough to identify the context at a glance.
 - Users can **rename tabs**. Custom names are persisted across app launches.
 - Hovering over a tab shows a **tooltip** with the same context details displayed in the session resume picker rows.
+- When Claude exits (e.g., the user quits with Ctrl+C), the terminal **remains as a live shell** in the tab's working directory. The user can continue using it as a normal terminal.
 - **Cmd+T** creates a new tab. A "New Tab" option is available in the File menu.
 
 ## Empty State (No Folder Selected)

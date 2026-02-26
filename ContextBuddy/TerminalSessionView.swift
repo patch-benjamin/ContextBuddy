@@ -98,8 +98,6 @@ struct TerminalSessionView: NSViewRepresentable {
         terminalView.outputObserver = context.coordinator
         terminalRef?.terminalView = terminalView
         context.coordinator.terminalView = terminalView
-        let path = folderURL.path
-
         // Use full path to claude since login shells may not have ~/.local/bin in PATH
         let claudePath = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".local/bin/claude").path
@@ -110,7 +108,19 @@ struct TerminalSessionView: NSViewRepresentable {
             cmd = claudePath
         }
 
-        terminalView.startProcess(executable: "/bin/zsh", args: ["-lc", "cd '\(path)' && \(cmd)"])
+        // Start an interactive login shell so that when Claude exits (e.g. Ctrl+C),
+        // the user drops into a live shell instead of a dead terminal.
+        terminalView.startProcess(
+            executable: "/bin/zsh",
+            args: ["-l"],
+            currentDirectory: folderURL.path
+        )
+
+        // Send the claude command to the shell after it starts
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            let data = Array("\(cmd)\r".utf8)[...]
+            terminalView.send(source: terminalView, data: data)
+        }
         return terminalView
     }
 
