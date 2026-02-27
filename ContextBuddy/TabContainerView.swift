@@ -125,8 +125,7 @@ struct TabContainerView: View {
         return HStack(spacing: 4) {
             if isMonitorActive {
                 ProgressView()
-                    .controlSize(.mini)
-                    .scaleEffect(0.7)
+                    .controlSize(.small)
             } else if hasUnread {
                 Circle()
                     .fill(Color.accentColor)
@@ -236,9 +235,9 @@ struct TabContainerView: View {
         }
     }
 
-    private func startActivityMonitor(for tabID: UUID, sessionId: String?) {
-        guard let sessionId, activityMonitors[tabID] == nil else { return }
-        let monitor = SessionActivityMonitor(sessionId: sessionId)
+    private func startActivityMonitor(for tabID: UUID, sessionId: String?, folderPath: String) {
+        guard activityMonitors[tabID] == nil else { return }
+        let monitor = SessionActivityMonitor(sessionId: sessionId, folderPath: folderPath)
         activityMonitors[tabID] = monitor
         monitor.start()
     }
@@ -289,7 +288,7 @@ struct TabContainerView: View {
                         )
                         .onAppear {
                             loadingTabs.insert(tab.id)
-                            startActivityMonitor(for: tab.id, sessionId: sessionId)
+                            startActivityMonitor(for: tab.id, sessionId: sessionId, folderPath: folderURL.path)
                         }
                         .onDisappear {
                             stopActivityMonitor(for: tab.id)
