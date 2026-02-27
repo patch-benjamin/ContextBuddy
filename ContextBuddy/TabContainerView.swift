@@ -47,6 +47,7 @@ struct TabContainerView: View {
                 }
                 tabPendingClose = nil
             }
+            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {
                 tabPendingClose = nil
             }
