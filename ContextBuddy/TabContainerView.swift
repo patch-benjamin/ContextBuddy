@@ -10,6 +10,8 @@ struct TabContainerView: View {
     @State private var composeDragging = false
     @State private var activityMonitors: [UUID: SessionActivityMonitor] = [:]
     @State private var tabsWithUnreadCompletion: Set<UUID> = []
+    @State private var musicOn = false
+    @State private var speakOn = false
 
     private var isComposeExpanded: Bool {
         guard let tabID = windowState.selectedTabID else { return false }
@@ -112,10 +114,70 @@ struct TabContainerView: View {
             .padding(.horizontal, 4)
 
             Spacer()
+
+            audioToggleButton(
+                icon: speakOn ? "speaker.wave.2.fill" : "speaker.slash",
+                isOn: speakOn,
+                help: speakOn ? "Speech on" : "Speech off"
+            ) {
+                toggleAudio(type: "speak")
+            }
+
+            audioToggleButton(
+                icon: musicOn ? "music.note" : "music.note.slash",
+                isOn: musicOn,
+                help: musicOn ? "Music on" : "Music off"
+            ) {
+                toggleAudio(type: "music")
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(.bar)
+        .onAppear { refreshAudioStatus() }
+    }
+
+    private func audioToggleButton(icon: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .frame(width: 28, height: 28)
+                .foregroundStyle(isOn ? .primary : .tertiary)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private func toggleAudio(type: String) {
+        let script = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
+        Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = [script, type, "toggle"]
+            try? process.run()
+            process.waitUntilExit()
+            await MainActor.run { refreshAudioStatus() }
+        }
+    }
+
+    private func refreshAudioStatus() {
+        let script = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
+        Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = [script, "all", "status"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            try? process.run()
+            process.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let output = String(data: data, encoding: .utf8) ?? ""
+            await MainActor.run {
+                musicOn = output.contains("Music: on")
+                speakOn = output.contains("Speak: on")
+            }
+        }
     }
 
     private func tabButton(for tab: TabInfo) -> some View {
