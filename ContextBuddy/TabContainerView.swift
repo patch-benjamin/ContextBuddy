@@ -142,6 +142,14 @@ struct TabContainerView: View {
             Image(systemName: icon)
                 .frame(width: 28, height: 28)
                 .foregroundStyle(isOn ? .primary : .tertiary)
+                .overlay(alignment: .topTrailing) {
+                    if isOn {
+                        Circle()
+                            .fill(.red)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 2, y: 4)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .help(help)
