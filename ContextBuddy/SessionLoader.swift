@@ -3,7 +3,7 @@ import Foundation
 enum SessionLoader {
     private static let contextWindowSize = 200_000
 
-    static func loadSessions(for folderPath: String) -> [SessionEntry] {
+    nonisolated static func loadSessions(for folderPath: String) -> [SessionEntry] {
         let claudeDir = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude")
         let historyFile = claudeDir.appendingPathComponent("history.jsonl")
@@ -61,12 +61,42 @@ enum SessionLoader {
                 gitBranch: metadata.gitBranch,
                 contextPercentLeft: metadata.contextPercentLeft,
                 firstMessage: metadata.firstMessage,
-                lastMessage: metadata.lastMessage,
-                allHumanMessages: metadata.allHumanMessages
+                lastMessage: metadata.lastMessage
             ))
         }
 
         return entries.sorted { $0.timestamp > $1.timestamp }
+    }
+
+    /// Load all human messages for a single session (called lazily on demand).
+    nonisolated static func loadAllMessages(sessionId: String, folderPath: String) -> [String] {
+        let claudeDir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude")
+        let encodedPath = encodePath(folderPath)
+        let projectsDir = claudeDir.appendingPathComponent("projects")
+        let projectDirs = findProjectDirs(base: projectsDir, encodedPath: encodedPath)
+
+        guard let file = findConversationFile(sessionId: sessionId, in: projectDirs),
+              let data = try? Data(contentsOf: file),
+              let text = String(data: data, encoding: .utf8) else {
+            return []
+        }
+
+        var messages: [String] = []
+        for line in text.components(separatedBy: .newlines) where !line.isEmpty {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  json["type"] as? String == "human",
+                  let message = json["message"] as? [String: Any],
+                  let content = message["content"] as? [[String: Any]] else {
+                continue
+            }
+            let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
+            if !text.isEmpty {
+                messages.append(text)
+            }
+        }
+        return messages
     }
 
     private static func encodePath(_ path: String) -> String {
@@ -107,7 +137,6 @@ enum SessionLoader {
         var contextPercentLeft: Int?
         var firstMessage: String?
         var lastMessage: String?
-        var allHumanMessages: [String] = []
     }
 
     private static func extractMetadata(from fileURL: URL) -> Metadata {
@@ -119,7 +148,7 @@ enum SessionLoader {
         var result = Metadata()
         let lines = text.components(separatedBy: .newlines)
 
-        // Scan forward for gitBranch and all human messages
+        // Scan forward for gitBranch and first human message
         for line in lines where !line.isEmpty {
             guard let lineData = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
@@ -128,32 +157,40 @@ enum SessionLoader {
             if result.gitBranch == nil, let branch = json["gitBranch"] as? String {
                 result.gitBranch = branch
             }
-            if json["type"] as? String == "human",
+            if result.firstMessage == nil,
+               json["type"] as? String == "human",
                let message = json["message"] as? [String: Any],
                let content = message["content"] as? [[String: Any]] {
                 let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
                 if !text.isEmpty {
-                    result.allHumanMessages.append(text)
-                    if result.firstMessage == nil {
-                        result.firstMessage = text
-                    }
+                    result.firstMessage = text
                 }
             }
+            if result.gitBranch != nil && result.firstMessage != nil { break }
         }
 
-        // Set lastMessage from collected human messages
-        if result.allHumanMessages.count > 1 {
-            result.lastMessage = result.allHumanMessages.last
-        }
-
-        // Scan backward for last assistant message with usage
+        // Scan backward for last human message and last assistant usage
+        var foundUsage = false
+        var foundLastHuman = false
         for line in lines.reversed() where !line.isEmpty {
             guard let lineData = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
                 continue
             }
 
-            if json["type"] as? String == "assistant",
+            if !foundLastHuman,
+               json["type"] as? String == "human",
+               let message = json["message"] as? [String: Any],
+               let content = message["content"] as? [[String: Any]] {
+                let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
+                if !text.isEmpty {
+                    result.lastMessage = text
+                    foundLastHuman = true
+                }
+            }
+
+            if !foundUsage,
+               json["type"] as? String == "assistant",
                let message = json["message"] as? [String: Any],
                let usage = message["usage"] as? [String: Any] {
                 let inputTokens = (usage["input_tokens"] as? Int) ?? 0
@@ -163,8 +200,10 @@ enum SessionLoader {
 
                 let pctUsed = Double(totalInput) / Double(contextWindowSize) * 100
                 result.contextPercentLeft = max(0, min(100, 100 - Int(pctUsed)))
-                break
+                foundUsage = true
             }
+
+            if foundUsage && foundLastHuman { break }
         }
 
         return result

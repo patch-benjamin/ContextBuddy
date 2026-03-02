@@ -60,8 +60,16 @@ struct SessionPickerView: View {
             .frame(maxWidth: 600, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .onKeyPress(.return) {
+            onSelect(nil, folderLabel, nil)
+            return .handled
+        }
         .task {
-            sessions = SessionLoader.loadSessions(for: folderPath)
+            let path = folderPath
+            let loaded = await Task.detached {
+                SessionLoader.loadSessions(for: path)
+            }.value
+            sessions = loaded
             isLoading = false
         }
     }
@@ -98,7 +106,7 @@ struct SessionPickerView: View {
                 .padding(.bottom, 10)
 
             ForEach(displayedSessions) { session in
-                SessionRow(session: session)
+                SessionRow(session: session, folderPath: folderPath)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
@@ -180,7 +188,7 @@ struct SessionPickerView: View {
                 Spacer()
             } else {
                 List(displayedSessions) { session in
-                    SessionRow(session: session)
+                    SessionRow(session: session, folderPath: folderPath)
                         .contentShape(Rectangle())
                         .onTapGesture { onSelect(session.id, String(session.display.prefix(30)), session) }
                 }
@@ -196,8 +204,10 @@ struct SessionPickerView: View {
 
 private struct SessionRow: View {
     let session: SessionEntry
+    let folderPath: String
 
     @State private var showingMessages = false
+    @State private var loadedMessages: [String]?
 
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
@@ -251,18 +261,28 @@ private struct SessionRow: View {
                 .font(.caption)
             }
 
-            if !session.allHumanMessages.isEmpty {
-                Button {
+            Button {
+                if loadedMessages == nil {
+                    let sid = session.id
+                    let path = folderPath
+                    Task.detached {
+                        let msgs = SessionLoader.loadAllMessages(sessionId: sid, folderPath: path)
+                        await MainActor.run {
+                            loadedMessages = msgs
+                            showingMessages = true
+                        }
+                    }
+                } else {
                     showingMessages.toggle()
-                } label: {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
                 }
-                .buttonStyle(.plain)
-                .popover(isPresented: $showingMessages, arrowEdge: .trailing) {
-                    SessionMessagesPopover(messages: session.allHumanMessages)
-                }
+            } label: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showingMessages, arrowEdge: .trailing) {
+                SessionMessagesPopover(messages: loadedMessages ?? [])
             }
         }
         .padding(.vertical, 2)
