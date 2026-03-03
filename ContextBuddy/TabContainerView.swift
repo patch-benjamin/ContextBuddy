@@ -1,4 +1,5 @@
 import SwiftUI
+import TodoPanel
 
 struct TabContainerView: View {
     @Bindable var windowState: WindowState
@@ -12,6 +13,8 @@ struct TabContainerView: View {
     @State private var tabsWithUnreadCompletion: Set<UUID> = []
     @State private var musicOn = false
     @State private var speakOn = false
+    @State private var showTodoPanel = false
+    @State private var pendingPrompts: [UUID: String] = [:]
 
     private var isComposeExpanded: Bool {
         guard let tabID = windowState.selectedTabID else { return false }
@@ -37,7 +40,33 @@ struct TabContainerView: View {
                 tabBar
                 Divider()
             }
-            tabContent
+            HStack(spacing: 0) {
+                tabContent
+                    .frame(maxWidth: .infinity)
+
+                if showTodoPanel, let folderURL = windowState.folderURL {
+                    Divider()
+                    TodoPanelView(
+                        folderPath: folderURL.path,
+                        onOpenTab: { prompt in
+                            openTabWithPrompt(prompt)
+                        }
+                    )
+                    .frame(width: 300)
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showTodoPanel.toggle()
+                    }
+                } label: {
+                    Image(systemName: "checklist")
+                }
+                .help("Toggle TODO Panel")
+            }
         }
         .alert("Close Tab?", isPresented: Binding(
             get: { tabPendingClose != nil },
@@ -61,6 +90,11 @@ struct TabContainerView: View {
                 toggleCompose()
             }
         }
+        .focusedSceneValue(\.toggleTodoPanel) {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showTodoPanel.toggle()
+            }
+        }
         .onChange(of: windowState.selectedTabID) { _, newID in
             if let newID {
                 tabsWithUnreadCompletion.remove(newID)
@@ -74,6 +108,13 @@ struct TabContainerView: View {
                   ref.terminalView?.window === window else { return }
             focusActiveInput()
         }
+    }
+
+    private func openTabWithPrompt(_ prompt: String) {
+        windowState.addTab()
+        guard let newTabID = windowState.selectedTabID else { return }
+        windowState.selectSession(tabID: newTabID, sessionId: nil, label: "TODO Task")
+        pendingPrompts[newTabID] = prompt
     }
 
     private func toggleCompose() {
@@ -352,6 +393,13 @@ struct TabContainerView: View {
                                 loadingTabs.remove(tab.id)
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                                     ref.focusTerminal()
+                                }
+                                // Inject pending prompt if any
+                                if let prompt = pendingPrompts[tab.id] {
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                        ref.pasteText("\(prompt)\r")
+                                        pendingPrompts.removeValue(forKey: tab.id)
+                                    }
                                 }
                             },
                             terminalRef: ref
