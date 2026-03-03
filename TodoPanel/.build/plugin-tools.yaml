@@ -1,0 +1,47 @@
+client:
+  name: basic
+  file-system: device-agnostic
+tools: {}
+targets:
+  "PackageStructure": ["<PackageStructure>"]
+  "TodoPanel-arm64-apple-macosx26.0-debug.module": ["<TodoPanel-arm64-apple-macosx26.0-debug.module>"]
+  "main": ["<TodoPanel-arm64-apple-macosx26.0-debug.module>"]
+  "test": ["<TodoPanel-arm64-apple-macosx26.0-debug.module>"]
+default: "main"
+nodes:
+  "/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/":
+    is-directory-structure: true
+    content-exclusion-patterns: [".git",".build"]
+commands:
+  "/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/sources":
+    tool: write-auxiliary-file
+    inputs: ["<sources-file-list>","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/Models/TicketState.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/Models/TodoItem.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TicketDetector.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TodoFileParser.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TodoFileStore.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TodoPanel.swift"]
+    outputs: ["/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/sources"]
+    description: "Write auxiliary file /Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/sources"
+
+  "/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt":
+    tool: write-auxiliary-file
+    inputs: ["<swift-get-version>","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"]
+    outputs: ["/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"]
+    always-out-of-date: "true"
+    description: "Write auxiliary file /Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+
+  "<TodoPanel-arm64-apple-macosx26.0-debug.module>":
+    tool: phony
+    inputs: ["/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TicketState.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoItem.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TicketDetector.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoFileParser.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoFileStore.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoPanel.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/Modules/TodoPanel.swiftmodule"]
+    outputs: ["<TodoPanel-arm64-apple-macosx26.0-debug.module>"]
+
+  "C.TodoPanel-arm64-apple-macosx26.0-debug.module":
+    tool: shell
+    inputs: ["/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/Models/TicketState.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/Models/TodoItem.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TicketDetector.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TodoFileParser.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TodoFileStore.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/TodoPanel.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/sources"]
+    outputs: ["/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TicketState.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoItem.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TicketDetector.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoFileParser.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoFileStore.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/TodoPanel.swift.o","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/Modules/TodoPanel.swiftmodule"]
+    description: "Compiling Swift Module 'TodoPanel' (6 sources)"
+    args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc","-module-name","TodoPanel","-emit-dependencies","-emit-module","-emit-module-path","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/Modules/TodoPanel.swiftmodule","-output-file-map","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/output-file-map.json","-parse-as-library","-incremental","-c","@/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/sources","-I","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/Modules","-target","arm64-apple-macosx14.0","-incremental","-enable-batch-mode","-serialize-diagnostics","-index-store-path","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/index/store","-Onone","-enable-testing","-j14","-DSWIFT_PACKAGE","-DDEBUG","-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE","-module-cache-path","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/ModuleCache","-parseable-output","-parse-as-library","-emit-objc-header","-emit-objc-header-path","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/.build/arm64-apple-macosx/debug/TodoPanel.build/include/TodoPanel-Swift.h","-swift-version","5","-plugin-path","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing","-sdk","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-I","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-L","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-g","-Xcc","-isysroot","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-Xcc","-F","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-Xcc","-F","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-Xcc","-fPIC","-Xcc","-g","-package-name","todopanel"]
+
+  "PackageStructure":
+    tool: package-structure-tool
+    inputs: ["/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Package.swift","/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Package.resolved"]
+    outputs: ["<PackageStructure>"]
+    description: "Planning build"
+    allow-missing-inputs: true
+

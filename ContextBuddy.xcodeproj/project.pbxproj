@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		94FA5E0C2F400CD90080691F /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 94FA5DC12F3FEBCC0080691F /* SwiftTerm */; };
+		94FA5E1A2F500001A0080691F /* TodoPanel in Frameworks */ = {isa = PBXBuildFile; productRef = 94FA5E1B2F500001A0080691F /* TodoPanel */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +29,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				94FA5E0C2F400CD90080691F /* SwiftTerm in Frameworks */,
+				94FA5E1A2F500001A0080691F /* TodoPanel in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +73,7 @@
 			name = ContextBuddy;
 			packageProductDependencies = (
 				94FA5DC12F3FEBCC0080691F /* SwiftTerm */,
+				94FA5E1B2F500001A0080691F /* TodoPanel */,
 			);
 			productName = ContextBuddy;
 			productReference = 94FA5DAC2F3FEBCA0080691F /* ContextBuddy.app */;
@@ -102,6 +105,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				94FA5DC02F3FEBCC0080691F /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				94FA5E1C2F500001A0080691F /* XCLocalSwiftPackageReference "TodoPanel" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 94FA5DAD2F3FEBCA0080691F /* Products */;
@@ -344,11 +348,22 @@
 		};
 /* End XCRemoteSwiftPackageReference section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		94FA5E1C2F500001A0080691F /* XCLocalSwiftPackageReference "TodoPanel" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = TodoPanel;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		94FA5DC12F3FEBCC0080691F /* SwiftTerm */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 94FA5DC02F3FEBCC0080691F /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;
+		};
+		94FA5E1B2F500001A0080691F /* TodoPanel */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TodoPanel;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
