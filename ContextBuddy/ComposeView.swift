@@ -71,6 +71,11 @@ struct ComposeView: View {
         guard !trimmed.isEmpty else { return }
         onSubmit(trimmed)
         text = ""
+        userSetHeight = nil
+        contentHeight = 20
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isExpanded = false
+        }
     }
 
     private func dismiss() {
@@ -97,7 +102,7 @@ struct ComposeView: View {
             }
             .buttonStyle(.plain)
 
-            ComposeTextEditor(text: $text, onSubmit: submit, onDismiss: dismiss, singleLine: true)
+            ComposeTextEditor(text: $text, onDismiss: dismiss, singleLine: true)
 
             Button(action: submit) {
                 Image(systemName: "paperplane.fill")
@@ -112,7 +117,7 @@ struct ComposeView: View {
 
     private var editorArea: some View {
         VStack(spacing: 0) {
-            ComposeTextEditor(text: $text, onSubmit: submit, onDismiss: dismiss, onContentHeightChange: { newHeight in
+            ComposeTextEditor(text: $text, onDismiss: dismiss, onContentHeightChange: { newHeight in
                     contentHeight = newHeight
                 })
                 .padding(8)
@@ -145,24 +150,22 @@ struct ComposeView: View {
     }
 }
 
-// MARK: - NSTextView wrapper with Enter-to-submit
+// MARK: - NSTextView wrapper
 
 struct ComposeTextEditor: NSViewRepresentable {
     @Binding var text: String
-    var onSubmit: () -> Void
     var onDismiss: (() -> Void)?
     var onContentHeightChange: ((CGFloat) -> Void)?
     var singleLine: Bool = false
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, onSubmit: onSubmit, onContentHeightChange: onContentHeightChange)
+        Coordinator(text: $text, onContentHeightChange: onContentHeightChange)
     }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
         let textView = SubmittableTextView()
         textView.delegate = context.coordinator
-        textView.submitHandler = onSubmit
         textView.dismissHandler = onDismiss
         textView.isRichText = false
         textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -215,18 +218,15 @@ struct ComposeTextEditor: NSViewRepresentable {
             textView.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
             textView.scrollRangeToVisible(NSRange(location: text.utf16.count, length: 0))
         }
-        textView.submitHandler = onSubmit
         textView.dismissHandler = onDismiss
     }
 
     class Coordinator: NSObject, NSTextViewDelegate {
         @Binding var text: String
-        var onSubmit: () -> Void
         var onContentHeightChange: ((CGFloat) -> Void)?
 
-        init(text: Binding<String>, onSubmit: @escaping () -> Void, onContentHeightChange: ((CGFloat) -> Void)?) {
+        init(text: Binding<String>, onContentHeightChange: ((CGFloat) -> Void)?) {
             _text = text
-            self.onSubmit = onSubmit
             self.onContentHeightChange = onContentHeightChange
         }
 
@@ -247,20 +247,11 @@ struct ComposeTextEditor: NSViewRepresentable {
 }
 
 class SubmittableTextView: NSTextView {
-    var submitHandler: (() -> Void)?
     var dismissHandler: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { // Escape
             dismissHandler?()
-            return
-        }
-
-        let isEnter = event.keyCode == 36
-        let hasModifier = event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.control)
-
-        if isEnter && !hasModifier {
-            submitHandler?()
             return
         }
 
