@@ -2,14 +2,16 @@ import SwiftUI
 
 public struct TodoPanelView: View {
     private let folderPath: String
+    private let isVisible: Bool
     private let onOpenTab: (String) -> Void
 
     @State private var store: TodoFileStore?
     @State private var noTicketFound = false
     @State private var skillChecker: SkillInstallChecker?
 
-    public init(folderPath: String, onOpenTab: @escaping (String) -> Void) {
+    public init(folderPath: String, isVisible: Bool = true, onOpenTab: @escaping (String) -> Void) {
         self.folderPath = folderPath
+        self.isVisible = isVisible
         self.onOpenTab = onOpenTab
     }
 
@@ -28,10 +30,12 @@ public struct TodoPanelView: View {
         .task {
             initializeStore()
         }
-        .onAppear {
-            let checker = SkillInstallChecker(folderPath: folderPath)
-            checker.check()
-            skillChecker = checker
+        .onChange(of: isVisible) { _, visible in
+            if visible {
+                let checker = SkillInstallChecker(folderPath: folderPath)
+                checker.check()
+                skillChecker = checker
+            }
         }
     }
 

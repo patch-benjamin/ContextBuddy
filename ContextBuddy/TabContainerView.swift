@@ -17,7 +17,6 @@ struct TabContainerView: View {
     @State private var todoPanelWidth: CGFloat = 300
     @GestureState private var todoPanelDragOffset: CGFloat = 0
     @State private var todoPanelDragging = false
-    @State private var todoPanelAnimating = false
     @State private var pendingPrompts: [UUID: String] = [:]
     @State private var audioToggling: Set<String> = []
 
@@ -49,15 +48,19 @@ struct TabContainerView: View {
                 tabContent
                     .frame(maxWidth: .infinity)
 
-                if showTodoPanel, let folderURL = windowState.folderURL {
-                    todoPanelDivider
+                if let folderURL = windowState.folderURL {
+                    if showTodoPanel {
+                        todoPanelDivider
+                    }
                     TodoPanelView(
                         folderPath: folderURL.path,
+                        isVisible: showTodoPanel,
                         onOpenTab: { prompt in
                             openTabWithPrompt(prompt)
                         }
                     )
-                    .frame(width: min(max(todoPanelWidth - todoPanelDragOffset, 200), 600))
+                    .frame(width: showTodoPanel ? min(max(todoPanelWidth - todoPanelDragOffset, 200), 600) : 0)
+                    .clipped()
                 }
             }
         }
@@ -113,12 +116,8 @@ struct TabContainerView: View {
     }
 
     private func toggleTodoPanel() {
-        todoPanelAnimating = true
         withAnimation(.easeInOut(duration: 0.2)) {
             showTodoPanel.toggle()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            todoPanelAnimating = false
         }
     }
 
@@ -479,7 +478,7 @@ struct TabContainerView: View {
                                 .controlSize(.large)
                         }
 
-                        if composeDragging || todoPanelDragging || todoPanelAnimating {
+                        if composeDragging || todoPanelDragging {
                             Color(nsColor: .windowBackgroundColor)
                         }
                     }
