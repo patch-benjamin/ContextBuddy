@@ -86,17 +86,28 @@ enum SessionLoader {
         for line in text.components(separatedBy: .newlines) where !line.isEmpty {
             guard let lineData = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                  json["type"] as? String == "human",
-                  let message = json["message"] as? [String: Any],
-                  let content = message["content"] as? [[String: Any]] else {
+                  json["type"] as? String == "user",
+                  let message = json["message"] as? [String: Any] else {
                 continue
             }
-            let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
+            let text = extractText(from: message)
             if !text.isEmpty {
                 messages.append(text)
             }
         }
         return messages
+    }
+
+    /// Extract text from a message's "content" field, handling both plain String
+    /// and array-of-dicts (`[{"type":"text","text":"..."}]`) formats.
+    private static func extractText(from message: [String: Any]) -> String {
+        if let text = message["content"] as? String {
+            return text
+        }
+        if let parts = message["content"] as? [[String: Any]] {
+            return parts.compactMap { $0["text"] as? String }.joined(separator: " ")
+        }
+        return ""
     }
 
     private static func encodePath(_ path: String) -> String {
@@ -158,10 +169,9 @@ enum SessionLoader {
                 result.gitBranch = branch
             }
             if result.firstMessage == nil,
-               json["type"] as? String == "human",
-               let message = json["message"] as? [String: Any],
-               let content = message["content"] as? [[String: Any]] {
-                let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
+               json["type"] as? String == "user",
+               let message = json["message"] as? [String: Any] {
+                let text = Self.extractText(from: message)
                 if !text.isEmpty {
                     result.firstMessage = text
                 }
@@ -179,10 +189,9 @@ enum SessionLoader {
             }
 
             if !foundLastHuman,
-               json["type"] as? String == "human",
-               let message = json["message"] as? [String: Any],
-               let content = message["content"] as? [[String: Any]] {
-                let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
+               json["type"] as? String == "user",
+               let message = json["message"] as? [String: Any] {
+                let text = Self.extractText(from: message)
                 if !text.isEmpty {
                     result.lastMessage = text
                     foundLastHuman = true
