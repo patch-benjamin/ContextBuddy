@@ -15,6 +15,8 @@ struct TodoListView: View {
     @State private var tasksExpanded = true
     @State private var completedExpanded = false
     @State private var draggingItemID: String?
+    @State private var brainstormItem: TodoItem?
+    @State private var brainstormText: String = ""
 
     private var remainingItems: [TodoItem] {
         store.state.todos.filter { !$0.isComplete }
@@ -177,6 +179,21 @@ struct TodoListView: View {
             selectedID = nil
         }
         .focusable(selectedID != nil && editingID == nil)
+        .sheet(item: $brainstormItem) { item in
+            BrainstormSheet(
+                item: item,
+                additionalContext: $brainstormText,
+                onStart: { prompt in
+                    onOpenTab(prompt)
+                    brainstormItem = nil
+                    brainstormText = ""
+                },
+                onCancel: {
+                    brainstormItem = nil
+                    brainstormText = ""
+                }
+            )
+        }
     }
 
     @ViewBuilder
@@ -259,7 +276,8 @@ struct TodoListView: View {
                 }
 
                 Button("Brainstorm todo item") {
-                    onOpenTab("brainstorm todo item: \(item.description)")
+                    brainstormText = ""
+                    brainstormItem = item
                 }
 
                 Button("Add sub-item") {
@@ -288,6 +306,76 @@ struct TodoListView: View {
         store.addTodo(description: newTodoText)
         newTodoText = ""
         isAddingTodo = false
+    }
+}
+
+// MARK: - Brainstorm Sheet
+
+private struct BrainstormSheet: View {
+    let item: TodoItem
+    @Binding var additionalContext: String
+    let onStart: (String) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Brainstorm Todo Item")
+                .font(.headline)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Todo")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(item.description)
+                    .font(.system(size: 14))
+            }
+
+            if !item.refLinks.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("References")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    ForEach(item.refLinks, id: \.self) { ref in
+                        Text(ref)
+                            .font(.system(size: 13, design: .monospaced))
+                            .foregroundStyle(.blue)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Additional thoughts")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: $additionalContext)
+                    .font(.system(size: 14))
+                    .frame(minHeight: 80, maxHeight: 160)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(Color.secondary.opacity(0.3))
+                    )
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { onCancel() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Start Brainstorm") {
+                    var prompt = "brainstorm todo item: \(item.description)"
+                    if !item.refLinks.isEmpty {
+                        prompt += "\nRelevant refs: \(item.refLinks.joined(separator: ", "))"
+                    }
+                    let trimmed = additionalContext.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        prompt += "\nContext: \(trimmed)"
+                    }
+                    onStart(prompt)
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 400)
     }
 }
 
