@@ -6,6 +6,7 @@ public struct TodoPanelView: View {
 
     @State private var store: TodoFileStore?
     @State private var noTicketFound = false
+    @State private var skillChecker: SkillInstallChecker?
 
     public init(folderPath: String, onOpenTab: @escaping (String) -> Void) {
         self.folderPath = folderPath
@@ -27,12 +28,22 @@ public struct TodoPanelView: View {
         .task {
             initializeStore()
         }
+        .onAppear {
+            let checker = SkillInstallChecker(folderPath: folderPath)
+            checker.check()
+            skillChecker = checker
+        }
     }
 
     @ViewBuilder
     private func panelContent(store: TodoFileStore) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Skill install/update banner
+                if let checker = skillChecker, checker.shouldShowBanner {
+                    SkillBannerView(checker: checker)
+                }
+
                 // Ticket header (collapsible with context.md)
                 TicketHeaderView(
                     ticketID: store.state.ticketID,

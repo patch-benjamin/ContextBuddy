@@ -39,7 +39,7 @@ Look for `.claude/tickets/<id>/todos.md` in the current project repo.
    - **Completed work**: code written, commits made, problems already solved → mark as checked-off TODOs
    - **Remaining work**: tasks discussed but not yet done, known next steps → mark as unchecked TODOs
    - **Decisions made**: architectural choices, preferences, constraints stated by the user → add to context.md
-   - **Reference material**: API specs, design notes, research findings produced during the conversation → save to `refs/`
+   - **Reference material**: API specs, design notes, research findings produced during the conversation → save to `refs/<taskID>/` folders (see Reference Docs below)
 
    This is the "mid-ticket bootstrap" — the user has been working and wants to capture state before the context gets too expensive.
 
@@ -73,14 +73,14 @@ Look for `.claude/tickets/<id>/todos.md` in the current project repo.
    - [ ] T2: <remaining work>
    ```
 
-7. Save any reference material extracted from conversation to `refs/`.
+7. Save any reference material extracted from conversation to `refs/<taskID>/` folders (e.g., `refs/T2/designSpec.md`).
 
 8. Print the TODO list and a summary of what was captured to the user.
 
 ## Step 4: Resume (State Exists)
 
 1. Read `todos.md` and `context.md` from `.claude/tickets/<id>/`
-2. Also read any files in `refs/` to be aware of existing reference material
+2. Also read any task-specific folders under `refs/` (e.g., `refs/T1/`, `refs/T2/`) to be aware of existing reference material
 3. Print a summary:
    - Completed TODOs (checked items)
    - Remaining TODOs (unchecked items)
@@ -111,8 +111,9 @@ After initialization/resume, keep these behaviors active for the rest of the con
 - Always assign the next sequential ID
 
 ### Reference Docs
-- When a TODO produces an artifact (API spec, design doc, research notes), save it to `refs/` with a descriptive filename
-- Link it from the TODO line: `- [x] T2: Write API spec → refs/T2-api-spec.md`
+- When a TODO produces an artifact (API spec, design doc, research notes), save it to `refs/<taskID>/` with a descriptive filename
+  - Example: `refs/T2/designSpec.md`, `refs/T3/apiResearch.md`, `refs/T1/migrationPlan.md`
+- Link it from the TODO line: `- [x] T2: Write API spec → refs/T2/designSpec.md`
 - These refs are available to future contexts and future TODOs
 
 ### Context Updates
@@ -126,6 +127,6 @@ After initialization/resume, keep these behaviors active for the rest of the con
 
 - NEVER remove checked-off TODOs from the list. They stay in place to preserve ordering and context.
 - ALWAYS read from disk before printing state — another context may have updated the files.
-- Keep TODO descriptions concise. Detail goes in `refs/` files, not in `todos.md`.
+- Keep TODO descriptions concise. Detail goes in `refs/` folders (e.g., `refs/T2/designSpec.md`), not in `todos.md`.
 - The `context.md` file is append-friendly. New decisions go under the existing ones.
 - Sub-items use letter suffixes: T3a, T3b, T3c. Sub-sub-items: T3a-i, T3a-ii (avoid going this deep if possible).
