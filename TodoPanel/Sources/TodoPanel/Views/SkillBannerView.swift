@@ -7,7 +7,7 @@ struct SkillBannerView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: checker.status == .notInstalled ? "arrow.down.circle" : "arrow.triangle.2.circlepath")
+            Image(systemName: checker.hasAnyNotInstalled ? "arrow.down.circle" : "arrow.triangle.2.circlepath")
                 .font(.system(size: 14))
                 .foregroundStyle(.white)
 
@@ -36,7 +36,7 @@ struct SkillBannerView: View {
         .onTapGesture {
             showingAlert = true
         }
-        .alert("Install /todo Skill", isPresented: $showingAlert) {
+        .alert(checker.alertTitle, isPresented: $showingAlert) {
             Button("This Repo") {
                 _ = checker.install(toRepo: true)
             }
@@ -45,7 +45,7 @@ struct SkillBannerView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Where should the /todo skill be installed? Repo-level makes it available for this project only. Home-level makes it available globally.")
+            Text("Skills to update: \(checker.skillSummary).\n\nRepo-level makes them available for this project only. Home-level makes them available globally.")
         }
     }
 }

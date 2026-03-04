@@ -10,7 +10,11 @@ let package = Package(
     targets: [
         .target(
             name: "TodoPanel",
-            resources: [.copy("Resources/todo-skill.md")]
+            resources: [
+                .copy("Resources/todo-skill.md"),
+                .copy("Resources/todo-context-skill.md"),
+                .copy("Resources/todo-all-skill.md"),
+            ]
         )
     ]
 )
