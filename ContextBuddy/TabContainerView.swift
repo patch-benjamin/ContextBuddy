@@ -14,6 +14,8 @@ struct TabContainerView: View {
     @State private var musicOn = false
     @State private var speakOn = false
     @State private var showTodoPanel = false
+    @State private var todoPanelWidth: CGFloat = 300
+    @GestureState private var todoPanelDragOffset: CGFloat = 0
     @State private var pendingPrompts: [UUID: String] = [:]
     @State private var audioToggling: Set<String> = []
 
@@ -46,14 +48,14 @@ struct TabContainerView: View {
                     .frame(maxWidth: .infinity)
 
                 if showTodoPanel, let folderURL = windowState.folderURL {
-                    Divider()
+                    todoPanelDivider
                     TodoPanelView(
                         folderPath: folderURL.path,
                         onOpenTab: { prompt in
                             openTabWithPrompt(prompt)
                         }
                     )
-                    .frame(width: 300)
+                    .frame(width: min(max(todoPanelWidth - todoPanelDragOffset, 200), 600))
                 }
             }
         }
@@ -206,6 +208,31 @@ struct TabContainerView: View {
         .buttonStyle(.plain)
         .disabled(loading)
         .help(help)
+    }
+
+    private var todoPanelDivider: some View {
+        Rectangle()
+            .fill(Color.clear)
+            .frame(width: 5)
+            .contentShape(Rectangle())
+            .overlay(Divider(), alignment: .center)
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .updating($todoPanelDragOffset) { value, state, _ in
+                        state = value.translation.width
+                    }
+                    .onEnded { value in
+                        let newWidth = todoPanelWidth - value.translation.width
+                        todoPanelWidth = min(max(newWidth, 200), 600)
+                    }
+            )
     }
 
     private func toggleAudio(type: String) {
