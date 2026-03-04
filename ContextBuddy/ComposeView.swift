@@ -14,6 +14,7 @@ struct ComposeView: View {
     private let maxHeight: CGFloat = 400
     private let compactThreshold: CGFloat = 70
     private let buttonBarHeight: CGFloat = 44
+    private let dragHandleHeight: CGFloat = 15 // 5pt padding + 4pt capsule + 5pt padding + 1pt divider
 
     private let minEditorHeight: CGFloat = 60
 
@@ -27,6 +28,13 @@ struct ComposeView: View {
         return min(maxHeight, editorAreaHeight)
     }
 
+    private var totalHeight: CGFloat {
+        if isCompact {
+            return dragHandleHeight + minHeight
+        }
+        return dragHandleHeight + effectiveEditorAreaHeight
+    }
+
     private var isCompact: Bool {
         if let userSetHeight { return userSetHeight < compactThreshold }
         return editorAreaHeight < compactThreshold
@@ -38,12 +46,11 @@ struct ComposeView: View {
             Divider()
             if !isCompact {
                 editorArea
-                    .frame(height: effectiveEditorAreaHeight)
             } else {
                 compactBar
-                    .frame(height: minHeight)
             }
         }
+        .frame(height: totalHeight)
     }
 
     private var dragHandle: some View {
