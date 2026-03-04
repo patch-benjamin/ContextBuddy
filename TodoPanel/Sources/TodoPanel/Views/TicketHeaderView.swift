@@ -46,6 +46,19 @@ struct TicketHeaderView: View {
                         .menuStyle(.borderlessButton)
                         .fixedSize()
                     }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(isExpanded ? .primary : .secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 20, height: 20)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(isExpanded ? Color.accentColor.opacity(0.15) : Color.clear)
+                        )
+                        .animation(.easeInOut(duration: 0.15), value: isExpanded)
                 }
             }
         }

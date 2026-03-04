@@ -122,8 +122,11 @@ struct TodoListView: View {
             Spacer()
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 2)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
         .contextMenu {
             if !item.isComplete {
                 Button("Open in new tab") {
