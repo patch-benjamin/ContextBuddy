@@ -77,6 +77,13 @@ final class OpenWindowsStore {
         save()
     }
 
+    /// Mark the store as terminating so deregisterWindow becomes a no-op.
+    /// Called from AppDelegate.applicationShouldTerminate, which fires
+    /// BEFORE windows close (and thus before onDisappear triggers deregister).
+    func prepareForTermination() {
+        isTerminating = true
+    }
+
     func deregisterWindow(id: UUID) {
         guard !isTerminating else { return }
         activeWindows.removeValue(forKey: id)
