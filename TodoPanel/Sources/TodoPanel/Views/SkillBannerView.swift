@@ -37,11 +37,22 @@ struct SkillBannerView: View {
             showingAlert = true
         }
         .alert(checker.alertTitle, isPresented: $showingAlert) {
-            Button("This Repo") {
-                _ = checker.install(toRepo: true)
-            }
-            Button("Home (~/.claude)") {
-                _ = checker.install(toRepo: false)
+            // Put the preferred location first (default action).
+            // If skills already exist in home, suggest home; otherwise suggest repo.
+            if checker.existingSkillsInRepo == false {
+                Button("Home (~/.claude)") {
+                    _ = checker.install(toRepo: false)
+                }
+                Button("This Repo") {
+                    _ = checker.install(toRepo: true)
+                }
+            } else {
+                Button("This Repo") {
+                    _ = checker.install(toRepo: true)
+                }
+                Button("Home (~/.claude)") {
+                    _ = checker.install(toRepo: false)
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {

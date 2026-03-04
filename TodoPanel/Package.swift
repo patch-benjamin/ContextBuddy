@@ -14,6 +14,7 @@ let package = Package(
                 .copy("Resources/todo-skill.md"),
                 .copy("Resources/todo-context-skill.md"),
                 .copy("Resources/todo-all-skill.md"),
+                .copy("Resources/todo-ref-skill.md"),
             ]
         )
     ]

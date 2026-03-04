@@ -157,8 +157,8 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
 - **Right-click context menu on section header:**
   - **Remove All** — deletes all TODO items (both remaining and completed).
 - **Right-click context menu** on each item:
-  - **Open in new tab** — creates a new tab and launches `claude` with the TODO context injected as initial input.
-  - **Brainstorm todo item** — opens a sheet showing the todo text, file references, and a text field for additional thoughts. "Start Brainstorm" opens a new tab with the prompt `brainstorm todo item: <description>` plus any references and additional context appended.
+  - **Start work** — creates a new tab and launches `claude` with the TODO context injected as initial input. The prompt includes a `/rename implement-<todoName>` command to auto-name the tab.
+  - **Brainstorm todo item** — opens a sheet showing the todo text, file references, and a text field for additional thoughts. "Start Brainstorm" opens a new tab with the prompt `brainstorm todo item: <description>` plus any references and additional context appended. The prompt includes a `/rename Brainstorm-<todoName>` command to auto-name the tab.
   - **Add sub-item** — appends an inline-editable sub-item below the item.
   - **Edit item** — makes the description an inline-editable text field. Enter saves.
 - **Delete** — items can be deleted via right-click context menu ("Delete") or by pressing the Delete key when a row is selected. Completed items also have a context menu delete option.

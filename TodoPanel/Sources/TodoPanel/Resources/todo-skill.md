@@ -127,6 +127,10 @@ If the user included additional text after `/todo`, interpret their intent:
 - **No extra text** → just print current state (Step 4 output)
 - **"add: <description>"** → add a new TODO with the next available ID
 - **"T3 done"** or **"check off T3"** → mark T3 as complete in `todos.md`
+- **"delete T3"** or **"remove T3"** → remove T3 (and any sub-items) from `todos.md`. Never delete checked-off TODOs unless the user explicitly asks.
+- **"edit T3: <new description>"** → update the description text for T3 in `todos.md`, preserving its check state, ref links, and dependencies
+- **"reorder T3 after T1"** or **"move T3 before T2"** → reorder the specified TODO in `todos.md`. Only top-level items can be reordered; sub-items stay under their parent.
+- **"ref T3: <path>"** → add a `→ <path>` ref link to T3's line in `todos.md`. If T3 already has a ref link, replace it. The path should be relative to the ticket folder (e.g., `refs/T3/design.md`).
 - **"break T3 into subtasks"** → ask what the subtasks should be, or infer from context, then create T3a, T3b, etc.
 - **"context: <note>"** → append to the Decisions & Architecture section of `context.md`, then confirm: "Added to ticket context: <summary>"
 - **Any other free-form text** → interpret the intent and act on the TODO list or context accordingly
