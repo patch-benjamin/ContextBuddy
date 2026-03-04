@@ -40,11 +40,14 @@ final class WindowState {
 
         for savedTab in saved.tabs {
             let tab: TabInfo
-            if savedTab.isRunning {
+            if savedTab.isRunning, let sessionId = savedTab.sessionId {
+                // Only restore as running if we have a session ID to resume.
+                // Without one, claude would start a fresh session instead of
+                // resuming, so fall back to the picker.
                 tab = TabInfo(
                     id: UUID(),
                     label: savedTab.label,
-                    phase: .running(sessionId: savedTab.sessionId)
+                    phase: .running(sessionId: sessionId)
                 )
             } else {
                 tab = TabInfo(
@@ -80,6 +83,14 @@ final class WindowState {
         changeVersion += 1
     }
 
+    func updateSessionId(tabID: UUID, sessionId: String) {
+        guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        if case .running(let existing) = tabs[index].phase, existing == nil {
+            tabs[index].phase = .running(sessionId: sessionId)
+            changeVersion += 1
+        }
+    }
+
     func selectSession(tabID: UUID, sessionId: String?, label: String, session: SessionEntry? = nil) {
         guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
         tabs[index].phase = .running(sessionId: sessionId)
@@ -95,7 +106,9 @@ final class WindowState {
             case .pickingSession:
                 return SavedTab(label: tab.label, sessionId: nil, isRunning: false)
             case .running(let sessionId):
-                return SavedTab(label: tab.label, sessionId: sessionId, isRunning: true)
+                // Only mark as running if we have a session ID to resume.
+                // Without one, restoring as running would start a blank session.
+                return SavedTab(label: tab.label, sessionId: sessionId, isRunning: sessionId != nil)
             }
         }
         let selectedIndex = tabs.firstIndex(where: { $0.id == selectedTabID })
