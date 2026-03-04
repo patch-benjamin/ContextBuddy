@@ -148,6 +148,8 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
 - Each row shows the description text.
 - Ref links appear on their own lines below the description, tappable, showing the filename.
 - Sub-items are indented beneath their parent.
+- **Right-click context menu on section header:**
+  - **Remove All** — deletes all TODO items (both remaining and completed).
 - **Right-click context menu** on each item:
   - **Open in new tab** — creates a new tab and launches `claude` with the TODO context injected as initial input.
   - **Add sub-item** — appends an inline-editable sub-item below the item.

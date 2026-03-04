@@ -39,6 +39,11 @@ struct TodoListView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeaderView("Tasks", isExpandable: true, isExpanded: $tasksExpanded)
+                .contextMenu {
+                    Button("Remove All", role: .destructive) {
+                        withAnimation { store.removeAllTodos() }
+                    }
+                }
 
             if tasksExpanded {
                 // Remaining TODOs
