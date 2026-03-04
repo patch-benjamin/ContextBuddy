@@ -44,32 +44,43 @@ class TerminalRef {
         let topDivider = dividerRows[dividerRows.count - 2]
         let bottomDivider = dividerRows[dividerRows.count - 1]
 
-        // Collect lines between the dividers
-        var inputLines: [String] = []
+        // Collect lines between the dividers, respecting terminal line wrapping.
+        // Null bytes (code 0) in the buffer represent empty cells — the TUI may
+        // render spaces as cursor movements, leaving nulls where spaces belong.
+        // Replace \0 with space so round-tripping through paste preserves whitespace.
+        var logicalLines: [String] = []
+        var foundPrompt = false
         for row in (topDivider + 1)..<bottomDivider {
             guard let line = terminal.getLine(row: row) else { continue }
             let text = line.translateToString(trimRight: true)
+                .replacingOccurrences(of: "\0", with: " ")
 
-            if inputLines.isEmpty {
-                // First line should have the ❯ prompt
+            if !foundPrompt {
+                // First meaningful line should have the ❯ prompt
                 if let idx = text.firstIndex(of: "\u{276F}") {
                     let afterSymbol = text[text.index(after: idx)...]
                         .trimmingCharacters(in: .whitespaces)
-                    inputLines.append(afterSymbol)
+                    if !afterSymbol.isEmpty {
+                        logicalLines.append(afterSymbol)
+                    }
+                    foundPrompt = true
+                }
+            } else if line.isWrapped {
+                // Wrapped continuation of the previous logical line — concatenate directly
+                let content = text.trimmingCharacters(in: .whitespaces)
+                if !content.isEmpty, !logicalLines.isEmpty {
+                    logicalLines[logicalLines.count - 1] += content
                 }
             } else {
-                // Only collect lines with actual content (skip TUI spacer rows)
-                // Also strip null bytes that SwiftTerm may include
-                let trimmed = text
-                    .replacingOccurrences(of: "\0", with: "")
-                    .trimmingCharacters(in: .whitespaces)
+                // New logical line (not wrapped)
+                let trimmed = text.trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty {
-                    inputLines.append(trimmed)
+                    logicalLines.append(trimmed)
                 }
             }
         }
 
-        let grabbed = inputLines.joined(separator: "\n")
+        let grabbed = logicalLines.joined(separator: "\n")
 
         guard !grabbed.isEmpty else { return nil }
 
