@@ -24,11 +24,7 @@ struct TodoListView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Section header
-            Text("Tasks")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .sectionHeader()
+            SectionHeaderView("Tasks")
 
             // Remaining TODOs
             ForEach(remainingItems) { item in
@@ -76,23 +72,24 @@ struct TodoListView: View {
 
             // Completed TODOs
             if !completedItems.isEmpty {
-                Divider()
-                    .padding(.vertical, 4)
+                SectionHeaderView(
+                    "Completed (\(completedItems.count))",
+                    isExpandable: true,
+                    isExpanded: $completedExpanded
+                )
 
-                DisclosureGroup(isExpanded: $completedExpanded) {
+                if completedExpanded {
                     ForEach(completedItems) { item in
                         todoRow(item: item, indent: 0)
                         ForEach(item.subItems) { sub in
                             todoRow(item: sub, indent: 1)
                         }
                     }
-                } label: {
-                    Text("Completed (\(completedItems.count))")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 8)
             }
+
+            Divider()
+            Spacer().frame(height: 8)
         }
     }
 

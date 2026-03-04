@@ -10,8 +10,7 @@ struct TicketHeaderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Tappable ticket header
-            HStack {
+            SectionHeaderView(isExpandable: true, isExpanded: $isExpanded) {
                 Text(ticketID)
                     .font(.system(size: 13, weight: .semibold))
 
@@ -30,28 +29,9 @@ struct TicketHeaderView: View {
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                 }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .animation(.easeInOut(duration: 0.15), value: isExpanded)
-            }
-            .sectionHeader()
-            .contentShape(Rectangle())
-            .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    isExpanded.toggle()
-                }
             }
 
-            // Expandable context content
             if isExpanded {
-                Divider()
-                    .padding(.horizontal, 8)
-
                 if contextContent.isEmpty {
                     Text("No context.md found")
                         .font(.system(size: 11))
@@ -70,6 +50,9 @@ struct TicketHeaderView: View {
                     .padding(.horizontal, 8)
                 }
             }
+
+            Divider()
+            Spacer().frame(height: 8)
         }
     }
 }

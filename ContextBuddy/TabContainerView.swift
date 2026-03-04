@@ -16,6 +16,7 @@ struct TabContainerView: View {
     @State private var showTodoPanel = false
     @State private var todoPanelWidth: CGFloat = 300
     @GestureState private var todoPanelDragOffset: CGFloat = 0
+    @State private var todoPanelDragging = false
     @State private var pendingPrompts: [UUID: String] = [:]
     @State private var audioToggling: Set<String> = []
 
@@ -213,7 +214,7 @@ struct TabContainerView: View {
     private var todoPanelDivider: some View {
         Rectangle()
             .fill(Color.clear)
-            .frame(width: 5)
+            .frame(width: 12)
             .contentShape(Rectangle())
             .overlay(Divider(), alignment: .center)
             .onHover { hovering in
@@ -224,13 +225,17 @@ struct TabContainerView: View {
                 }
             }
             .gesture(
-                DragGesture(minimumDistance: 1)
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .updating($todoPanelDragOffset) { value, state, _ in
                         state = value.translation.width
+                    }
+                    .onChanged { _ in
+                        if !todoPanelDragging { todoPanelDragging = true }
                     }
                     .onEnded { value in
                         let newWidth = todoPanelWidth - value.translation.width
                         todoPanelWidth = min(max(newWidth, 200), 600)
+                        todoPanelDragging = false
                     }
             )
     }
@@ -467,7 +472,7 @@ struct TabContainerView: View {
                                 .controlSize(.large)
                         }
 
-                        if composeDragging {
+                        if composeDragging || todoPanelDragging {
                             Color(nsColor: .windowBackgroundColor)
                         }
                     }

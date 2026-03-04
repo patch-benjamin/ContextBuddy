@@ -5,10 +5,7 @@ struct TicketFilesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Files")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .sectionHeader()
+            SectionHeaderView("Files")
 
             ForEach(files) { file in
                 Button {
@@ -30,6 +27,9 @@ struct TicketFilesView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.blue)
             }
+
+            Divider()
+            Spacer().frame(height: 8)
         }
     }
 }
