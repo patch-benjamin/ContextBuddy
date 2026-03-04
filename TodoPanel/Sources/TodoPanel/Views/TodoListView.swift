@@ -48,7 +48,7 @@ struct TodoListView: View {
                 HStack {
                     TextField("New TODO", text: $newTodoText, onCommit: commitNewTodo)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12))
+                        .font(.system(size: 16))
                         .onExitCommand { isAddingTodo = false; newTodoText = "" }
                 }
                 .padding(.horizontal, 8)
@@ -60,15 +60,15 @@ struct TodoListView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "plus")
-                        .font(.system(size: 10))
+                        .font(.system(size: 13))
                     Text("Add TODO")
-                        .font(.system(size: 11))
+                        .font(.system(size: 15))
                 }
             }
             .buttonStyle(.plain)
             .foregroundStyle(.blue)
             .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.vertical, 10)
 
             // Completed TODOs
             if !completedItems.isEmpty {
@@ -107,7 +107,7 @@ struct TodoListView: View {
                 store.toggleComplete(id: item.id)
             } label: {
                 Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14))
+                    .font(.system(size: 18))
                     .foregroundStyle(item.isComplete ? .secondary : .primary)
             }
             .buttonStyle(.plain)
@@ -137,7 +137,7 @@ struct TodoListView: View {
                         newSubItemText = ""
                     })
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .font(.system(size: 16))
                     .padding(.leading, 16)
                     .onExitCommand { addingSubItemParentID = nil; newSubItemText = "" }
                 }
@@ -146,7 +146,7 @@ struct TodoListView: View {
             Spacer()
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
         .contentShape(Rectangle())
         .opacity(draggingItemID == item.id ? 0.4 : 1.0)
         .overlay(alignment: .bottom) {

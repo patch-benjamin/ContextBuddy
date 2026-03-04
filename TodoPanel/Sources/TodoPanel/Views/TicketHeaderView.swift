@@ -12,7 +12,7 @@ struct TicketHeaderView: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeaderView(isExpandable: true, isExpanded: $isExpanded) {
                 Text(ticketID)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
 
                 if availableTickets.count > 1 {
                     Menu {
@@ -34,14 +34,14 @@ struct TicketHeaderView: View {
             if isExpanded {
                 if contextContent.isEmpty {
                     Text("No context.md found")
-                        .font(.system(size: 11))
+                        .font(.system(size: 15))
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                         .padding(.horizontal, 8)
                 } else {
                     ScrollView {
                         Text(contextContent)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.system(size: 14, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

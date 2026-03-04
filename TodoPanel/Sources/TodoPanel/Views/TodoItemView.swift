@@ -14,11 +14,11 @@ struct TodoItemView: View {
             if isEditing {
                 TextField("Description", text: $editText, onCommit: onCommitEdit)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12))
+                    .font(.system(size: 16))
                     .onExitCommand(perform: onCancelEdit)
             } else {
                 Text(item.description)
-                    .font(.system(size: 12))
+                    .font(.system(size: 16))
                     .strikethrough(item.isComplete)
                     .foregroundStyle(item.isComplete ? .secondary : .primary)
             }
@@ -31,9 +31,9 @@ struct TodoItemView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "doc")
-                            .font(.system(size: 9))
+                            .font(.system(size: 12))
                         Text(ref)
-                            .font(.system(size: 11))
+                            .font(.system(size: 15))
                     }
                 }
                 .buttonStyle(.plain)
@@ -43,7 +43,7 @@ struct TodoItemView: View {
             // Dependencies
             if !item.dependencies.isEmpty {
                 Text("needs: \(item.dependencies.joined(separator: ", "))")
-                    .font(.system(size: 10))
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
         }

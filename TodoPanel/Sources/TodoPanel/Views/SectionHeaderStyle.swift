@@ -14,7 +14,7 @@ struct SectionHeaderView<LeadingContent: View>: View {
         self._isExpanded = isExpanded
         self.leading = {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
         }
     }
 
@@ -36,14 +36,14 @@ struct SectionHeaderView<LeadingContent: View>: View {
 
             if isExpandable {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .animation(.easeInOut(duration: 0.15), value: isExpanded)
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.6))
         .contentShape(Rectangle())

@@ -13,15 +13,15 @@ struct TicketFilesView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "doc.text")
-                            .font(.system(size: 10))
+                            .font(.system(size: 13))
                         Text(file.relativePath)
-                            .font(.system(size: 11))
+                            .font(.system(size: 15))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 6)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
