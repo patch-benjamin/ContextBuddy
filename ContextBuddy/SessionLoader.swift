@@ -43,6 +43,9 @@ enum SessionLoader {
         let projectsDir = claudeDir.appendingPathComponent("projects")
         let projectDirs = findProjectDirs(base: projectsDir, encodedPath: encodedPath)
 
+        // Load session names from sessions-index.json if available
+        let sessionNames = loadSessionNames(from: projectDirs)
+
         var entries: [SessionEntry] = []
 
         for (sessionId, info) in latestBySession {
@@ -61,7 +64,8 @@ enum SessionLoader {
                 gitBranch: metadata.gitBranch,
                 contextPercentLeft: metadata.contextPercentLeft,
                 firstMessage: metadata.firstMessage,
-                lastMessage: metadata.lastMessage
+                lastMessage: metadata.lastMessage,
+                name: sessionNames[sessionId]
             ))
         }
 
@@ -130,6 +134,26 @@ enum SessionLoader {
         return contents
             .filter { $0 == encodedPath || $0.hasPrefix(encodedPath + "-") }
             .map { base.appendingPathComponent($0) }
+    }
+
+    private static func loadSessionNames(from projectDirs: [URL]) -> [String: String] {
+        var names: [String: String] = [:]
+        for dir in projectDirs {
+            let indexFile = dir.appendingPathComponent("sessions-index.json")
+            guard let data = try? Data(contentsOf: indexFile),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let entries = json["entries"] as? [[String: Any]] else {
+                continue
+            }
+            for entry in entries {
+                if let sessionId = entry["sessionId"] as? String,
+                   let summary = entry["summary"] as? String,
+                   !summary.isEmpty {
+                    names[sessionId] = summary
+                }
+            }
+        }
+        return names
     }
 
     private static func findConversationFile(sessionId: String, in dirs: [URL]) -> URL? {

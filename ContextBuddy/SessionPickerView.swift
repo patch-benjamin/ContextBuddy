@@ -19,7 +19,10 @@ struct SessionPickerView: View {
     private var displayedSessions: [SessionEntry] {
         if showingAll {
             if searchText.isEmpty { return sessions }
-            return sessions.filter { $0.display.localizedCaseInsensitiveContains(searchText) }
+            return sessions.filter {
+                $0.display.localizedCaseInsensitiveContains(searchText) ||
+                ($0.name?.localizedCaseInsensitiveContains(searchText) ?? false)
+            }
         } else {
             return Array(sessions.prefix(previewCount))
         }
@@ -62,6 +65,7 @@ struct SessionPickerView: View {
             .frame(maxWidth: .infinity)
         }
         .focusable()
+        .focusEffectDisabled()
         .focused($isFocused)
         .onKeyPress(.return) {
             onSelect(nil, folderLabel, nil)
@@ -115,7 +119,10 @@ struct SessionPickerView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
-                    .onTapGesture { onSelect(session.id, String(session.display.prefix(30)), session) }
+                    .onTapGesture {
+                        let label = session.name ?? String(session.display.prefix(30))
+                        onSelect(session.id, label, session)
+                    }
 
                 if session.id != displayedSessions.last?.id {
                     Divider()
@@ -194,7 +201,10 @@ struct SessionPickerView: View {
                 List(displayedSessions) { session in
                     SessionRow(session: session, folderPath: folderPath)
                         .contentShape(Rectangle())
-                        .onTapGesture { onSelect(session.id, String(session.display.prefix(30)), session) }
+                        .onTapGesture {
+                            let label = session.name ?? String(session.display.prefix(30))
+                            onSelect(session.id, label, session)
+                        }
                 }
                 .listStyle(.plain)
             }
@@ -232,17 +242,23 @@ private struct SessionRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
+                if let name = session.name {
+                    Text(name)
+                        .fontWeight(.semibold)
+                        .lineLimit(1)
+                }
+
                 if let first = session.firstMessage {
                     Text(first)
-                        .lineLimit(1)
-                } else {
+                        .lineLimit(session.name != nil ? 1 : 2)
+                } else if session.name == nil {
                     Text(session.display)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
 
                 if let last = session.lastMessage, last != session.firstMessage {
                     Text(last)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .foregroundStyle(.secondary)
                 }
 
@@ -294,7 +310,11 @@ private struct SessionRow: View {
     }
 
     private var tooltipText: String {
-        var parts: [String] = [session.id]
+        var parts: [String] = []
+        if let name = session.name {
+            parts.append(name)
+        }
+        parts.append(session.id)
         parts.append("\(Self.relativeFormatter.localizedString(for: session.timestamp, relativeTo: .now)) - \(Self.dateFormatter.string(from: session.timestamp))")
         if let pct = session.contextPercentLeft {
             parts.append("\(pct)% context left")
