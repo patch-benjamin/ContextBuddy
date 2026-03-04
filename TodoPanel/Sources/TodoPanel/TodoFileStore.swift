@@ -214,6 +214,11 @@ public final class TodoFileStore {
         }
     }
 
+    public func moveTodo(fromOffsets source: IndexSet, toOffset destination: Int) {
+        state.todos.move(fromOffsets: source, toOffset: destination)
+        saveTodos()
+    }
+
     // MARK: - ID Generation
 
     private func nextTopLevelID() -> String {

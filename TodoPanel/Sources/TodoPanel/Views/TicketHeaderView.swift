@@ -32,9 +32,14 @@ struct TicketHeaderView: View {
                 }
 
                 Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .animation(.easeInOut(duration: 0.15), value: isExpanded)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .sectionHeader()
             .contentShape(Rectangle())
             .onTapGesture {
                 withAnimation(.easeInOut(duration: 0.15)) {
@@ -42,11 +47,11 @@ struct TicketHeaderView: View {
                 }
             }
 
-            Divider()
-                .padding(.horizontal, 8)
-
             // Expandable context content
             if isExpanded {
+                Divider()
+                    .padding(.horizontal, 8)
+
                 if contextContent.isEmpty {
                     Text("No context.md found")
                         .font(.system(size: 11))

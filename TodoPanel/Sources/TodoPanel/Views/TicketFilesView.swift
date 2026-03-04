@@ -8,8 +8,7 @@ struct TicketFilesView: View {
             Text("Files")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .sectionHeader()
 
             ForEach(files) { file in
                 Button {

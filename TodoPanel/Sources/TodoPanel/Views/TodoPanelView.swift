@@ -41,17 +41,12 @@ public struct TodoPanelView: View {
                     onSwitchTicket: { store.switchTicket($0) }
                 )
 
-                Divider()
-
                 // TODO list
                 TodoListView(
                     store: store,
                     ticketDir: "\(folderPath)/.claude/tickets/\(store.state.ticketID)",
                     onOpenTab: onOpenTab
                 )
-
-                Divider()
-                    .padding(.vertical, 4)
 
                 // Files
                 TicketFilesView(files: store.state.files)

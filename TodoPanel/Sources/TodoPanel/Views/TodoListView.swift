@@ -12,6 +12,7 @@ struct TodoListView: View {
     @State private var isAddingTodo = false
     @State private var newTodoText: String = ""
     @State private var completedExpanded = false
+    @State private var draggingItemID: String?
 
     private var remainingItems: [TodoItem] {
         store.state.todos.filter { !$0.isComplete }
@@ -23,9 +24,24 @@ struct TodoListView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Section header
+            Text("Tasks")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .sectionHeader()
+
             // Remaining TODOs
             ForEach(remainingItems) { item in
                 todoRow(item: item, indent: 0)
+                    .onDrag {
+                        draggingItemID = item.id
+                        return NSItemProvider(object: item.id as NSString)
+                    }
+                    .onDrop(of: [.text], delegate: TodoDropDelegate(
+                        item: item,
+                        store: store,
+                        draggingItemID: $draggingItemID
+                    ))
                 ForEach(item.subItems) { sub in
                     todoRow(item: sub, indent: 1)
                 }
@@ -135,6 +151,7 @@ struct TodoListView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+        .opacity(draggingItemID == item.id ? 0.4 : 1.0)
         .overlay(alignment: .bottom) {
             Divider()
         }
@@ -168,5 +185,40 @@ struct TodoListView: View {
         store.addTodo(description: newTodoText)
         newTodoText = ""
         isAddingTodo = false
+    }
+}
+
+// MARK: - Drop Delegate
+
+private struct TodoDropDelegate: DropDelegate {
+    let item: TodoItem
+    let store: TodoFileStore
+    @Binding var draggingItemID: String?
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingItemID = nil
+        return true
+    }
+
+    func dropEntered(info: DropInfo) {
+        guard let draggingID = draggingItemID,
+              draggingID != item.id else { return }
+
+        let todos = store.state.todos
+        guard let fromIndex = todos.firstIndex(where: { $0.id == draggingID }),
+              let toIndex = todos.firstIndex(where: { $0.id == item.id }) else { return }
+
+        guard fromIndex != toIndex else { return }
+
+        withAnimation(.easeInOut(duration: 0.15)) {
+            store.moveTodo(
+                fromOffsets: IndexSet(integer: fromIndex),
+                toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex
+            )
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
     }
 }
