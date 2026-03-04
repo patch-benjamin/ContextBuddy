@@ -8,6 +8,9 @@ let package = Package(
         .library(name: "TodoPanel", targets: ["TodoPanel"])
     ],
     targets: [
-        .target(name: "TodoPanel")
+        .target(
+            name: "TodoPanel",
+            resources: [.copy("Resources/todo-skill.md")]
+        )
     ]
 )

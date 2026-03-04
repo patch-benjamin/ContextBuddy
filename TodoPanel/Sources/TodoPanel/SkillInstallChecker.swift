@@ -14,11 +14,6 @@ final class SkillInstallChecker {
     private let folderPath: String
     private let fm = FileManager.default
 
-    /// Path to the bundled skill inside the TodoPanel package
-    private var bundledSkillPath: String {
-        "\(folderPath)/TodoPanel/todo-skill.md"
-    }
-
     /// Path in the repo's .claude/commands/
     private var repoSkillPath: String {
         "\(folderPath)/.claude/commands/todo.md"
@@ -34,9 +29,15 @@ final class SkillInstallChecker {
         self.folderPath = folderPath
     }
 
+    private func loadBundledSkill() -> String? {
+        guard let url = Bundle.module.url(forResource: "todo-skill", withExtension: "md") else {
+            return nil
+        }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
     func check() {
-        guard let bundled = try? String(contentsOfFile: bundledSkillPath, encoding: .utf8) else {
-            // Can't find bundled skill — nothing to do
+        guard let bundled = loadBundledSkill() else {
             status = .upToDate
             return
         }
@@ -44,13 +45,11 @@ final class SkillInstallChecker {
         let repoContent = try? String(contentsOfFile: repoSkillPath, encoding: .utf8)
         let homeContent = try? String(contentsOfFile: homeSkillPath, encoding: .utf8)
 
-        // If neither location has the skill, it's not installed
         if repoContent == nil && homeContent == nil {
             status = .notInstalled
             return
         }
 
-        // If installed somewhere but content differs, it's outdated
         let repoMatch = repoContent == bundled
         let homeMatch = homeContent == bundled
 
@@ -78,7 +77,7 @@ final class SkillInstallChecker {
     }
 
     func install(toRepo: Bool) -> Bool {
-        guard let bundled = try? String(contentsOfFile: bundledSkillPath, encoding: .utf8) else {
+        guard let bundled = loadBundledSkill() else {
             return false
         }
 
