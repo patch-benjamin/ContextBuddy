@@ -40,11 +40,23 @@ final class SkillInstallChecker {
     }
 
     private func loadBundledContent(for skill: SkillInfo) -> String? {
+        #if DEBUG
+        // In debug builds, read directly from the source repo so changes
+        // are picked up without a clean Xcode rebuild.
+        let sourcePath = "\(Self.repoResourcesPath)/\(skill.bundledResourceName).md"
+        if let content = try? String(contentsOfFile: sourcePath, encoding: .utf8) {
+            return content
+        }
+        #endif
         guard let url = Bundle.module.url(forResource: skill.bundledResourceName, withExtension: "md") else {
             return nil
         }
         return try? String(contentsOf: url, encoding: .utf8)
     }
+
+    #if DEBUG
+    private static let repoResourcesPath = "/Users/benjamin.apatch/Git/ContextBuddy/TodoPanel/Sources/TodoPanel/Resources"
+    #endif
 
     func check() {
         var statuses: [String: Status] = [:]
