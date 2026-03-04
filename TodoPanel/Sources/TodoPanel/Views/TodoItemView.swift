@@ -13,7 +13,7 @@ struct TodoItemView: View {
             // Description
             if isEditing {
                 TextField("Description", text: $editText, onCommit: onCommitEdit)
-                    .textFieldStyle(.plain)
+                    .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
                     .onExitCommand(perform: onCancelEdit)
             } else {

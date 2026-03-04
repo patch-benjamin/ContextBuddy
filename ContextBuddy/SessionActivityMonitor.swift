@@ -10,6 +10,10 @@ import Foundation
 @Observable
 final class SessionActivityMonitor {
     private(set) var isActive = false
+    /// The resolved session ID, extracted from the JSONL filename once found.
+    /// For known sessions this equals the initial sessionId; for new sessions
+    /// it is discovered by watching for the most recently modified file.
+    private(set) var resolvedSessionId: String?
 
     private let sessionId: String?
     private let folderPath: String
@@ -25,6 +29,7 @@ final class SessionActivityMonitor {
 
     func start() {
         resolvedPath = findSessionFile()
+        updateResolvedSessionId()
         timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
             self?.poll()
         }
@@ -44,6 +49,7 @@ final class SessionActivityMonitor {
         }
         if resolvedPath == nil {
             resolvedPath = path
+            updateResolvedSessionId()
         }
 
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
@@ -54,6 +60,15 @@ final class SessionActivityMonitor {
 
         let age = Date().timeIntervalSince(modDate)
         isActive = age < activeThreshold
+    }
+
+    private func updateResolvedSessionId() {
+        guard resolvedSessionId == nil, let path = resolvedPath else { return }
+        // Extract session ID from path like ".../projects/<dir>/<sessionId>.jsonl"
+        let filename = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+        if !filename.isEmpty {
+            resolvedSessionId = filename
+        }
     }
 
     private func findSessionFile() -> String? {
