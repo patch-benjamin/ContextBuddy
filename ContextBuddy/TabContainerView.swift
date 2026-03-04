@@ -132,18 +132,14 @@ struct TabContainerView: View {
         guard let tabID = windowState.selectedTabID else { return }
         let wasExpanded = composeExpandedTabs.contains(tabID)
         if wasExpanded {
-            // Transfer text to terminal before closing
-            let text = composeTexts[tabID] ?? ""
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            composeTexts[tabID] = ""
+            // Just hide — preserve text in composeTexts for next toggle
             composeExpandedTabs.remove(tabID)
-            if !trimmed.isEmpty, let ref = terminalRefs[tabID] {
-                ref.pasteText(trimmed)
-            }
             focusActiveInput()
         } else {
-            // Grab in-progress text from terminal before opening compose
-            if let ref = terminalRefs[tabID], let grabbed = ref.grabInputText() {
+            // If no compose text preserved, grab in-progress text from terminal
+            let existing = composeTexts[tabID] ?? ""
+            if existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let ref = terminalRefs[tabID], let grabbed = ref.grabInputText() {
                 composeTexts[tabID] = grabbed
             }
             composeExpandedTabs.insert(tabID)
@@ -168,7 +164,7 @@ struct TabContainerView: View {
             Spacer()
 
             audioToggleButton(
-                icon: speakOn ? "speaker.wave.2.fill" : "speaker.slash",
+                icon: speakOn ? "person.wave.2.fill" : "person.wave.2",
                 isOn: speakOn,
                 loading: audioToggling.contains("speak"),
                 help: speakOn ? "Speech on" : "Speech off"

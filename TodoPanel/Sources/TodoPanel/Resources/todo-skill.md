@@ -43,23 +43,56 @@ Look for `.claude/tickets/<id>/todos.md` in the current project repo.
 
    This is the "mid-ticket bootstrap" — the user has been working and wants to capture state before the context gets too expensive.
 
-4. If the ID matches `APPS-\d+`, also fetch the Jira ticket:
+4. If the ID matches `APPS-\d+`, fetch ALL Jira ticket data:
    - Use `getJiraIssue` with cloudId `bccd12e8-c3d2-4faf-ab57-85e64ea4daec` and the ticket key
-   - Extract the description and acceptance criteria
-   - Merge with anything extracted from conversation history — conversation history takes priority for TODO state since it reflects actual progress, but the Jira description should still go in context.md
+   - Fetch with all available fields (description, status, priority, assignee, reporter, labels, components, fix versions, sprint, story points, linked issues, etc.)
+   - Fetch comments via the `expand` parameter or by making additional API calls
+   - Fetch remote links via `getJiraIssueRemoteIssueLinks`
+   - Merge with anything extracted from conversation history — conversation history takes priority for TODO state since it reflects actual progress, but ALL Jira data should go in context.md
 
-5. Write `context.md`:
+5. Save large/supplementary content to `refs/<ticketID>/`:
+   - **Comments**: If there are comments, save each to `refs/<ticketID>/comment-<authorName>-<shortSummary>.md` with author, date, and full body
+   - **Attachments**: If there are attachment URLs/references, save metadata to `refs/<ticketID>/attachment-<readableName>.md` (note: actual file downloads are not possible, but record the attachment name, author, date, and URL for reference)
+   - **Linked issues**: If there are linked issues with substantial descriptions, save to `refs/<ticketID>/linked-<issueKey>-<summary>.md`
+   - Use readable, kebab-case filenames — no IDs or timestamps in the name unless needed for uniqueness
+   - Keep filenames short but descriptive (e.g., `comment-jane-clarification-on-auth.md`, `attachment-figma-mockups.md`)
+
+6. Write `context.md` with ALL ticket metadata:
    ```markdown
    # <id> Context
 
-   ## Ticket Description
-   <Jira description here, or "No Jira ticket linked" if not from Jira>
+   ## Ticket Summary
+   **Type**: <issue type> | **Priority**: <priority> | **Status**: <status>
+   **Assignee**: <assignee> | **Reporter**: <reporter>
+   **Labels**: <labels> | **Components**: <components>
+   **Fix Version**: <fix version> | **Sprint**: <sprint>
+   **Story Points**: <points> | **Parent Epic**: <epic link if any>
+
+   ## Description
+   <Full Jira description here, or "No Jira ticket linked" if not from Jira>
+
+   ## Acceptance Criteria
+   <extracted from description if present, otherwise "None specified">
+
+   ## Linked Issues
+   <list of linked issues with relationship type and summary, or "None">
+
+   ## Attachments
+   <list with filenames and refs paths, or "None">
+   - <filename> → refs/<ticketID>/attachment-<name>.md
+
+   ## Comments (<count>)
+   <brief summary of comment thread, with refs paths>
+   - <author> (<date>): <one-line summary> → refs/<ticketID>/comment-<name>.md
+
+   ## Remote Links
+   <list of remote links with titles and URLs, or "None">
 
    ## Decisions & Architecture
    <any decisions extracted from conversation, or empty if none>
    ```
 
-6. Write `todos.md`:
+7. Write `todos.md`:
    - If conversation history had relevant work: create TODOs reflecting actual state (done and remaining)
    - If no conversation history: create one TODO per acceptance criterion from the Jira ticket
    - If neither: create an empty list
@@ -73,9 +106,9 @@ Look for `.claude/tickets/<id>/todos.md` in the current project repo.
    - [ ] T2: <remaining work>
    ```
 
-7. Save any reference material extracted from conversation to `refs/<taskID>/` folders (e.g., `refs/T2/designSpec.md`).
+8. Save any reference material extracted from conversation to `refs/<taskID>/` folders (e.g., `refs/T2/designSpec.md`).
 
-8. Print the TODO list and a summary of what was captured to the user.
+9. Print the TODO list and a summary of what was captured to the user.
 
 ## Step 4: Resume (State Exists)
 
@@ -111,9 +144,10 @@ After initialization/resume, keep these behaviors active for the rest of the con
 - Always assign the next sequential ID
 
 ### Reference Docs
-- When a TODO produces an artifact (API spec, design doc, research notes), save it to `refs/<taskID>/` with a descriptive filename
+- **Ticket-level refs** (`refs/<ticketID>/`): Jira comments, attachments, linked issue details — created during initialization
+- **Task-level refs** (`refs/<taskID>/`): Artifacts produced while working on a TODO (API specs, design docs, research notes)
   - Example: `refs/T2/designSpec.md`, `refs/T3/apiResearch.md`, `refs/T1/migrationPlan.md`
-- Link it from the TODO line: `- [x] T2: Write API spec → refs/T2/designSpec.md`
+- Link task refs from the TODO line: `- [x] T2: Write API spec → refs/T2/designSpec.md`
 - These refs are available to future contexts and future TODOs
 
 ### Context Updates
