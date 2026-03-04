@@ -166,16 +166,14 @@ final class SkillInstallChecker {
     }
 
     /// Whether existing skills are primarily installed at the repo level.
-    /// Returns true if any actionable skill is found in the repo location,
-    /// false if they're only at home level, or nil if none are installed (fresh install).
+    /// Checks ALL skills (not just actionable ones) to determine where
+    /// the user has been installing skills, so the preferred button matches.
+    /// Returns true → repo, false → home, nil → fresh install (no files anywhere).
     var existingSkillsInRepo: Bool? {
         var foundInRepo = false
         var foundInHome = false
 
         for skill in Self.skills {
-            let status = skillStatuses[skill.displayName]
-            guard status == .outdated else { continue }
-
             let repoExists = fm.fileExists(atPath: repoSkillPath(for: skill))
             let homeExists = fm.fileExists(atPath: homeSkillPath(for: skill))
 
