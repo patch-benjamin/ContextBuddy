@@ -6,7 +6,7 @@ struct ComposeView: View {
     @Binding var isExpanded: Bool
     @Binding var text: String
     @Binding var isDragging: Bool
-    @State private var contentHeight: CGFloat = 20
+    @State private var contentHeight: CGFloat = 100
     @State private var userSetHeight: CGFloat?
     @State private var dragStartHeight: CGFloat = 0
 
@@ -14,7 +14,7 @@ struct ComposeView: View {
     private let maxHeight: CGFloat = 400
     private let compactThreshold: CGFloat = 70
     private let buttonBarHeight: CGFloat = 44
-    private let editorPadding: CGFloat = 16 // 8 top + 8 bottom
+    private let editorPadding: CGFloat = 0
     private let dragHandleHeight: CGFloat = 15 // capsule + padding + divider
 
     private var effectiveHeight: CGFloat {
@@ -72,7 +72,7 @@ struct ComposeView: View {
         onSubmit(trimmed)
         text = ""
         userSetHeight = nil
-        contentHeight = 20
+        contentHeight = 100
         withAnimation(.easeInOut(duration: 0.2)) {
             isExpanded = false
         }
@@ -82,7 +82,7 @@ struct ComposeView: View {
         let current = text
         text = ""
         userSetHeight = nil
-        contentHeight = 20
+        contentHeight = 100
         withAnimation(.easeInOut(duration: 0.2)) {
             isExpanded = false
         }
@@ -120,7 +120,7 @@ struct ComposeView: View {
             ComposeTextEditor(text: $text, onDismiss: dismiss, onContentHeightChange: { newHeight in
                     contentHeight = newHeight
                 })
-                .padding(8)
+                .padding(.horizontal, 8)
 
             HStack {
                 Button {
@@ -181,7 +181,8 @@ struct ComposeTextEditor: NSViewRepresentable {
         textView.autoresizingMask = [.width, .height]
 
         scrollView.documentView = textView
-        scrollView.hasVerticalScroller = !singleLine
+        scrollView.hasVerticalScroller = false
+        scrollView.autohidesScrollers = true
         scrollView.hasHorizontalScroller = false
         scrollView.drawsBackground = false
 
@@ -219,11 +220,18 @@ struct ComposeTextEditor: NSViewRepresentable {
             textView.scrollRangeToVisible(NSRange(location: text.utf16.count, length: 0))
         }
         textView.dismissHandler = onDismiss
+
+        // Show scroller only when content exceeds max height
+        if !singleLine {
+            let contentH = context.coordinator.lastContentHeight
+            scrollView.hasVerticalScroller = contentH > 360 // ~maxHeight minus chrome
+        }
     }
 
     class Coordinator: NSObject, NSTextViewDelegate {
         @Binding var text: String
         var onContentHeightChange: ((CGFloat) -> Void)?
+        var lastContentHeight: CGFloat = 0
 
         init(text: Binding<String>, onContentHeightChange: ((CGFloat) -> Void)?) {
             _text = text
@@ -241,6 +249,7 @@ struct ComposeTextEditor: NSViewRepresentable {
                   let textContainer = textView.textContainer else { return }
             layoutManager.ensureLayout(for: textContainer)
             let contentHeight = layoutManager.usedRect(for: textContainer).height + textView.textContainerInset.height * 2
+            lastContentHeight = contentHeight
             onContentHeightChange?(contentHeight)
         }
     }

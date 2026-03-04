@@ -15,6 +15,7 @@ struct TabContainerView: View {
     @State private var speakOn = false
     @State private var showTodoPanel = false
     @State private var pendingPrompts: [UUID: String] = [:]
+    @State private var audioToggling: Set<String> = []
 
     private var isComposeExpanded: Bool {
         guard let tabID = windowState.selectedTabID else { return false }
@@ -159,6 +160,7 @@ struct TabContainerView: View {
             audioToggleButton(
                 icon: speakOn ? "speaker.wave.2.fill" : "speaker.slash",
                 isOn: speakOn,
+                loading: audioToggling.contains("speak"),
                 help: speakOn ? "Speech on" : "Speech off"
             ) {
                 toggleAudio(type: "speak")
@@ -167,6 +169,7 @@ struct TabContainerView: View {
             audioToggleButton(
                 icon: musicOn ? "music.note" : "music.note.slash",
                 isOn: musicOn,
+                loading: audioToggling.contains("music"),
                 help: musicOn ? "Music on" : "Music off"
             ) {
                 toggleAudio(type: "music")
@@ -178,34 +181,42 @@ struct TabContainerView: View {
         .onAppear { refreshAudioStatus() }
     }
 
-    private func audioToggleButton(icon: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
+    private func audioToggleButton(icon: String, isOn: Bool, loading: Bool, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .frame(width: 28, height: 28)
-                .foregroundStyle(isOn ? .primary : .tertiary)
-                .overlay(alignment: .topTrailing) {
-                    if isOn {
-                        Circle()
-                            .fill(.red)
-                            .frame(width: 6, height: 6)
-                            .offset(x: 2, y: 4)
-                    }
+            ZStack {
+                Image(systemName: icon)
+                    .opacity(loading ? 0 : 1)
+                if loading {
+                    ProgressView()
+                        .controlSize(.small)
                 }
+            }
+            .frame(width: 28, height: 28)
+            .foregroundStyle(isOn ? .primary : .tertiary)
+            .overlay(alignment: .topTrailing) {
+                if isOn && !loading {
+                    Circle()
+                        .fill(.red)
+                        .frame(width: 6, height: 6)
+                        .offset(x: 2, y: 4)
+                }
+            }
         }
         .buttonStyle(.plain)
+        .disabled(loading)
         .help(help)
     }
 
     private func toggleAudio(type: String) {
+        audioToggling.insert(type)
         let script = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
         Task.detached {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/bash")
-            process.arguments = [script, type, "toggle"]
-            try? process.run()
-            process.waitUntilExit()
-            await MainActor.run { refreshAudioStatus() }
+            let output = Self.runScript(script, arguments: [type, "toggle"])
+            await MainActor.run {
+                parseAudioOutput(output)
+                audioToggling.remove(type)
+            }
         }
     }
 
@@ -213,20 +224,33 @@ struct TabContainerView: View {
         let script = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
         Task.detached {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/bash")
-            process.arguments = [script, "all", "status"]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            try? process.run()
-            process.waitUntilExit()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let output = String(data: data, encoding: .utf8) ?? ""
-            await MainActor.run {
-                musicOn = output.contains("Music: on")
-                speakOn = output.contains("Speak: on")
-            }
+            let output = Self.runScript(script, arguments: ["all", "status"])
+            await MainActor.run { parseAudioOutput(output) }
         }
+    }
+
+    private func parseAudioOutput(_ output: String) {
+        if output.contains("Speak: on") { speakOn = true }
+        else if output.contains("Speak: off") { speakOn = false }
+        if output.contains("Music: on") { musicOn = true }
+        else if output.contains("Music: off") { musicOn = false }
+    }
+
+    private static func runScript(_ path: String, arguments: [String]) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [path] + arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        do {
+            try process.run()
+        } catch {
+            return ""
+        }
+        process.waitUntilExit()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        return String(data: data, encoding: .utf8) ?? ""
     }
 
     private func tabButton(for tab: TabInfo) -> some View {
@@ -371,14 +395,6 @@ struct TabContainerView: View {
         case .pickingSession:
             SessionPickerView(folderPath: folderURL.path) { sessionId, label, session in
                 windowState.selectSession(tabID: tab.id, sessionId: sessionId, label: label, session: session)
-            }
-            .focusable()
-            .onAppear {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    if let window = NSApp.keyWindow {
-                        window.makeFirstResponder(window.contentView)
-                    }
-                }
             }
         case .running(let sessionId):
             let ref = terminalRef(for: tab.id)
