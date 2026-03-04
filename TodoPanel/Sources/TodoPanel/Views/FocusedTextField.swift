@@ -20,10 +20,11 @@ struct FocusedTextField: NSViewRepresentable {
         if nsView.stringValue != text {
             nsView.stringValue = text
         }
-        // Become first responder on first appearance
+        // Become first responder and select all on first appearance
         if !context.coordinator.didBecomeFirstResponder {
             DispatchQueue.main.async {
                 nsView.window?.makeFirstResponder(nsView)
+                nsView.selectText(nil)
                 context.coordinator.didBecomeFirstResponder = true
             }
         }

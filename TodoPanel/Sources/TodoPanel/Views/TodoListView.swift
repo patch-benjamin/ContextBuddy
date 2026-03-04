@@ -152,16 +152,16 @@ struct TodoListView: View {
         .padding(.vertical, 10)
         .background(selectedID == item.id && !item.isComplete ? Color.accentColor.opacity(0.1) : Color.clear)
         .contentShape(Rectangle())
-        .onTapGesture {
+        .onTapGesture(count: 2) {
             if !item.isComplete {
-                if editingID == item.id {
-                    // Already editing, do nothing
-                } else if selectedID == item.id {
-                    // Second click on selected row → enter edit mode
-                    editText = item.description
-                    editingID = item.id
-                } else {
-                    // First click → select only
+                editText = item.description
+                editingID = item.id
+                selectedID = item.id
+            }
+        }
+        .onTapGesture(count: 1) {
+            if !item.isComplete {
+                if editingID != item.id {
                     editingID = nil
                     selectedID = item.id
                 }
