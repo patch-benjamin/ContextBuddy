@@ -61,6 +61,35 @@ struct TodoListView: View {
                     ForEach(item.subItems) { sub in
                         todoRow(item: sub, indent: 1)
                     }
+
+                    // Inline add sub-item row
+                    if addingSubItemParentID == item.id {
+                        HStack(alignment: .top, spacing: 0) {
+                            Spacer().frame(width: 16)
+
+                            Image(systemName: "circle")
+                                .font(.system(size: 18))
+                                .foregroundStyle(.primary)
+                                .padding(.top, 1)
+                                .padding(.trailing, 6)
+
+                            TextField("Sub-item", text: $newSubItemText, onCommit: {
+                                if !newSubItemText.isEmpty {
+                                    store.addSubItem(parentID: item.id, description: newSubItemText)
+                                }
+                                addingSubItemParentID = nil
+                                newSubItemText = ""
+                            })
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 16))
+                            .onExitCommand { addingSubItemParentID = nil; newSubItemText = "" }
+
+                            Spacer()
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 10)
+                        .overlay(alignment: .bottom) { Divider() }
+                    }
                 }
 
                 // Add TODO button
@@ -184,20 +213,6 @@ struct TodoListView: View {
                     onCancelEdit: { editingID = nil }
                 )
 
-                // Inline add sub-item
-                if addingSubItemParentID == item.id {
-                    TextField("Sub-item", text: $newSubItemText, onCommit: {
-                        if !newSubItemText.isEmpty {
-                            store.addSubItem(parentID: item.id, description: newSubItemText)
-                        }
-                        addingSubItemParentID = nil
-                        newSubItemText = ""
-                    })
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 16))
-                    .padding(.leading, 16)
-                    .onExitCommand { addingSubItemParentID = nil; newSubItemText = "" }
-                }
             }
 
             Spacer()
@@ -243,7 +258,12 @@ struct TodoListView: View {
                     onOpenTab(prompt)
                 }
 
+                Button("Brainstorm todo item") {
+                    onOpenTab("brainstorm todo item: \(item.description)")
+                }
+
                 Button("Add sub-item") {
+                    newSubItemText = ""
                     addingSubItemParentID = item.id
                 }
 

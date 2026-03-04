@@ -1,5 +1,6 @@
 import SwiftUI
 import TodoPanel
+import UniformTypeIdentifiers
 
 struct TabContainerView: View {
     @Bindable var windowState: WindowState
@@ -132,7 +133,13 @@ struct TabContainerView: View {
         guard let tabID = windowState.selectedTabID else { return }
         let wasExpanded = composeExpandedTabs.contains(tabID)
         if wasExpanded {
-            // Just hide — preserve text in composeTexts for next toggle
+            // Inject compose text back into terminal, then clear it
+            let text = composeTexts[tabID] ?? ""
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let ref = terminalRefs[tabID] {
+                ref.pasteText(text)
+            }
+            composeTexts[tabID] = ""
             composeExpandedTabs.remove(tabID)
             focusActiveInput()
         } else {
@@ -498,6 +505,22 @@ struct TabContainerView: View {
                         .buttonStyle(.plain)
                         .padding(8)
                     }
+                }
+                .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                    guard let provider = providers.first else { return false }
+                    _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                        guard let url else { return }
+                        let path = url.path
+                        DispatchQueue.main.async {
+                            if expanded {
+                                let current = composeTexts[tab.id] ?? ""
+                                composeTexts[tab.id] = current.isEmpty ? path : current + " " + path
+                            } else {
+                                ref.pasteText(path)
+                            }
+                        }
+                    }
+                    return true
                 }
 
                 if expanded {

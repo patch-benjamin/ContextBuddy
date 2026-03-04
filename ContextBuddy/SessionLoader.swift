@@ -65,7 +65,7 @@ enum SessionLoader {
                 contextPercentLeft: metadata.contextPercentLeft,
                 firstMessage: metadata.firstMessage,
                 lastMessage: metadata.lastMessage,
-                name: sessionNames[sessionId] ?? metadata.slug
+                name: sessionNames[sessionId] ?? metadata.customTitle ?? metadata.slug
             ))
         }
 
@@ -189,6 +189,7 @@ enum SessionLoader {
         var firstMessage: String?
         var lastMessage: String?
         var slug: String?
+        var customTitle: String?
     }
 
     private static func extractMetadata(from fileURL: URL) -> Metadata {
@@ -223,13 +224,21 @@ enum SessionLoader {
             if result.gitBranch != nil && result.firstMessage != nil && result.slug != nil { break }
         }
 
-        // Scan backward for last human message and last assistant usage
+        // Scan backward for last human message, last assistant usage, and custom title
         var foundUsage = false
         var foundLastHuman = false
+        var foundCustomTitle = false
         for line in lines.reversed() where !line.isEmpty {
             guard let lineData = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
                 continue
+            }
+
+            if !foundCustomTitle,
+               json["type"] as? String == "custom-title",
+               let title = json["customTitle"] as? String, !title.isEmpty {
+                result.customTitle = title
+                foundCustomTitle = true
             }
 
             if !foundLastHuman,
@@ -256,7 +265,7 @@ enum SessionLoader {
                 foundUsage = true
             }
 
-            if foundUsage && foundLastHuman { break }
+            if foundUsage && foundLastHuman && foundCustomTitle { break }
         }
 
         return result

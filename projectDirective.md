@@ -118,6 +118,12 @@ When a new tab is created (including the first tab after folder selection), it d
 - After a **context is loaded** from the session picker, the terminal is focused immediately.
 - The user should **always be able to start typing immediately** without clicking.
 
+## File Drop Support
+
+- Dragging a file from Finder onto the **terminal area** inserts the file's path as plain text into the active input.
+- If the compose panel is open, the path is appended to the compose text field.
+- If the compose panel is closed, the path is pasted directly into the terminal.
+
 ## TODO Panel
 
 The TODO panel is a **window-level toggleable sidebar** that displays and manages persistent ticket state from `.claude/tickets/<id>/` in the project folder. It is built as a **standalone Swift Package** (`TodoPanel`) with no dependencies on ContextBuddy, so it can be shared independently.
@@ -152,6 +158,7 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
   - **Remove All** — deletes all TODO items (both remaining and completed).
 - **Right-click context menu** on each item:
   - **Open in new tab** — creates a new tab and launches `claude` with the TODO context injected as initial input.
+  - **Brainstorm this** — creates a new tab with the prompt `brainstorm todo item: <description>` injected as initial input.
   - **Add sub-item** — appends an inline-editable sub-item below the item.
   - **Edit item** — makes the description an inline-editable text field. Enter saves.
 - **Delete** — items can be deleted via right-click context menu ("Delete") or by pressing the Delete key when a row is selected. Completed items also have a context menu delete option.
