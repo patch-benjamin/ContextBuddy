@@ -150,6 +150,14 @@ struct TodoListView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
+        .onTapGesture {
+            if !item.isComplete && editingID != item.id {
+                editText = item.description
+                editingID = item.id
+            } else {
+                editingID = nil
+            }
+        }
         .opacity(draggingItemID == item.id ? 0.4 : 1.0)
         .overlay(alignment: .bottom) {
             Divider()
