@@ -65,14 +65,7 @@ class TerminalRef {
                     }
                     foundPrompt = true
                 }
-            } else if line.isWrapped {
-                // Wrapped continuation of the previous logical line — concatenate directly
-                let content = text.trimmingCharacters(in: .whitespaces)
-                if !content.isEmpty, !logicalLines.isEmpty {
-                    logicalLines[logicalLines.count - 1] += content
-                }
             } else {
-                // New logical line (not wrapped)
                 let trimmed = text.trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty {
                     logicalLines.append(trimmed)

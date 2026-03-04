@@ -65,7 +65,7 @@ enum SessionLoader {
                 contextPercentLeft: metadata.contextPercentLeft,
                 firstMessage: metadata.firstMessage,
                 lastMessage: metadata.lastMessage,
-                name: sessionNames[sessionId]
+                name: sessionNames[sessionId] ?? metadata.slug
             ))
         }
 
@@ -105,13 +105,29 @@ enum SessionLoader {
     /// Extract text from a message's "content" field, handling both plain String
     /// and array-of-dicts (`[{"type":"text","text":"..."}]`) formats.
     private static func extractText(from message: [String: Any]) -> String {
+        let raw: String
         if let text = message["content"] as? String {
-            return text
+            raw = text
+        } else if let parts = message["content"] as? [[String: Any]] {
+            raw = parts.compactMap { $0["text"] as? String }.joined(separator: " ")
+        } else {
+            return ""
         }
-        if let parts = message["content"] as? [[String: Any]] {
-            return parts.compactMap { $0["text"] as? String }.joined(separator: " ")
-        }
-        return ""
+        return stripSystemTags(raw)
+    }
+
+    /// Strips `<local-command-caveat>...</local-command-caveat>`, `<system-reminder>...</system-reminder>`,
+    /// and similar system XML tags from user message content, then trims whitespace.
+    private static func stripSystemTags(_ text: String) -> String {
+        let pattern = "<(?:local-command-caveat|system-reminder|command-name|command-message|command-args|local-command-stdout)>[\\s\\S]*?</(?:local-command-caveat|system-reminder|command-name|command-message|command-args|local-command-stdout)>"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        let cleaned = regex.stringByReplacingMatches(
+            in: text,
+            range: NSRange(text.startIndex..., in: text),
+            withTemplate: ""
+        )
+        let trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed
     }
 
     private static func encodePath(_ path: String) -> String {
@@ -172,6 +188,7 @@ enum SessionLoader {
         var contextPercentLeft: Int?
         var firstMessage: String?
         var lastMessage: String?
+        var slug: String?
     }
 
     private static func extractMetadata(from fileURL: URL) -> Metadata {
@@ -192,6 +209,9 @@ enum SessionLoader {
             if result.gitBranch == nil, let branch = json["gitBranch"] as? String {
                 result.gitBranch = branch
             }
+            if result.slug == nil, let slug = json["slug"] as? String, !slug.isEmpty {
+                result.slug = slug
+            }
             if result.firstMessage == nil,
                json["type"] as? String == "user",
                let message = json["message"] as? [String: Any] {
@@ -200,7 +220,7 @@ enum SessionLoader {
                     result.firstMessage = text
                 }
             }
-            if result.gitBranch != nil && result.firstMessage != nil { break }
+            if result.gitBranch != nil && result.firstMessage != nil && result.slug != nil { break }
         }
 
         // Scan backward for last human message and last assistant usage
