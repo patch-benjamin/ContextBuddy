@@ -116,3 +116,64 @@ When a new tab is created (including the first tab after folder selection), it d
 - When the compose panel is **dismissed**, focus returns to the terminal.
 - After a **context is loaded** from the session picker, the terminal is focused immediately.
 - The user should **always be able to start typing immediately** without clicking.
+
+## TODO Panel
+
+The TODO panel is a **window-level toggleable sidebar** that displays and manages persistent ticket state from `.claude/tickets/<id>/` in the project folder. It is built as a **standalone Swift Package** (`TodoPanel`) with no dependencies on ContextBuddy, so it can be shared independently.
+
+### Toggle & Layout
+
+- The panel appears on the **right side** of the window, alongside the tab content area.
+- Toggled via a **toolbar button** and a **keyboard shortcut**.
+- Default width ~300px, **resizable via drag handle**.
+- Visible across all tabs — it is a window-level concern, not tab-level.
+- Only available after a folder has been selected.
+
+### Ticket Detection
+
+- Auto-detects the ticket by checking the current git branch for an `APPS-\d+` pattern, falling back to the branch name as a folder ID.
+- A **dropdown** in the ticket header allows manual override, listing all tickets in `.claude/tickets/` sorted by most recently modified.
+
+### Panel Sections (top to bottom)
+
+#### Ticket Header (collapsible)
+
+- **Collapsed (default):** Displays the ticket ID as a section header with the ticket switcher dropdown.
+- **Expanded:** Shows a scrollable read-only text view of the full `context.md` file contents.
+
+#### Remaining TODOs
+
+- Scrollable list of unchecked TODO items.
+- Each row shows the description text.
+- Ref links appear on their own lines below the description, tappable, showing the filename.
+- Sub-items are indented beneath their parent.
+- **Right-click context menu** on each item:
+  - **Open in new tab** — creates a new tab and launches `claude` with the TODO context injected as initial input.
+  - **Add sub-item** — appends an inline-editable sub-item below the item.
+  - **Edit item** — makes the description an inline-editable text field. Enter saves.
+- **`+ Add TODO`** button at the bottom of the list.
+- **No manual checkbox toggling** — completion state is driven by Claude via the `/todo` skill, not the GUI.
+
+#### Completed TODOs (collapsible, collapsed by default)
+
+- Same row format as remaining TODOs but dimmed with strikethrough.
+- No context menu.
+
+#### Files
+
+- Lists all files in the ticket folder.
+- `context.md` is always listed first.
+- Files in subdirectories show relative paths (e.g., `refs/T2-api-spec.md`).
+- Each entry is tappable — opens the file in the default system editor.
+
+### File Watching
+
+- Polls file modification times every 2-3 seconds (consistent with `SessionActivityMonitor` pattern).
+- When changes are detected, re-parses and updates the UI.
+- Handles updates from other Claude contexts writing to the same ticket folder.
+
+### Integration
+
+- The package exposes `TodoPanelView(folderPath:onOpenTab:)`.
+- `onOpenTab` is a closure provided by ContextBuddy to create a new tab with an injected prompt.
+- The package never creates tabs or knows about terminals — ContextBuddy handles that.

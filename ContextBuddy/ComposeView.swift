@@ -6,7 +6,7 @@ struct ComposeView: View {
     @Binding var isExpanded: Bool
     @Binding var text: String
     @Binding var isDragging: Bool
-    @State private var contentHeight: CGFloat = 100
+    @State private var contentHeight: CGFloat = 60
     @State private var userSetHeight: CGFloat?
     @State private var dragStartHeight: CGFloat = 0
 
@@ -14,30 +14,36 @@ struct ComposeView: View {
     private let maxHeight: CGFloat = 400
     private let compactThreshold: CGFloat = 70
     private let buttonBarHeight: CGFloat = 44
-    private let editorPadding: CGFloat = 0
-    private let dragHandleHeight: CGFloat = 15 // capsule + padding + divider
 
-    private var effectiveHeight: CGFloat {
-        if let userSetHeight { return userSetHeight }
-        let autoHeight = contentHeight + buttonBarHeight + editorPadding + dragHandleHeight
-        return max(minHeight, min(maxHeight, autoHeight))
+    private let minEditorHeight: CGFloat = 60
+
+    private var editorAreaHeight: CGFloat {
+        let editorHeight = max(minEditorHeight, contentHeight)
+        return editorHeight + buttonBarHeight
     }
 
-    private var isCompact: Bool { effectiveHeight < compactThreshold }
+    private var effectiveEditorAreaHeight: CGFloat {
+        if let userSetHeight { return userSetHeight }
+        return min(maxHeight, editorAreaHeight)
+    }
+
+    private var isCompact: Bool {
+        if let userSetHeight { return userSetHeight < compactThreshold }
+        return editorAreaHeight < compactThreshold
+    }
 
     var body: some View {
         VStack(spacing: 0) {
+            dragHandle
+            Divider()
             if !isCompact {
-                dragHandle
-                Divider()
                 editorArea
+                    .frame(height: effectiveEditorAreaHeight)
             } else {
-                dragHandle
-                Divider()
                 compactBar
+                    .frame(height: minHeight)
             }
         }
-        .frame(height: isCompact ? minHeight : effectiveHeight)
     }
 
     private var dragHandle: some View {
@@ -54,7 +60,7 @@ struct ComposeView: View {
             DragGesture(coordinateSpace: .global)
                 .onChanged { value in
                     if !isDragging {
-                        dragStartHeight = effectiveHeight
+                        dragStartHeight = effectiveEditorAreaHeight
                         isDragging = true
                     }
                     let newHeight = max(minHeight, min(maxHeight, dragStartHeight - value.translation.height))

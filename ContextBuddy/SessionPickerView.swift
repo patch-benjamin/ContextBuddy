@@ -12,6 +12,7 @@ struct SessionPickerView: View {
     @State private var isLoading = true
     @State private var showingAll = false
     @State private var searchText = ""
+    @FocusState private var isFocused: Bool
 
     private let previewCount = 5
 
@@ -60,10 +61,13 @@ struct SessionPickerView: View {
             .frame(maxWidth: 600, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .focusable()
+        .focused($isFocused)
         .onKeyPress(.return) {
             onSelect(nil, folderLabel, nil)
             return .handled
         }
+        .onAppear { isFocused = true }
         .task {
             let path = folderPath
             let loaded = await Task.detached {
