@@ -11,6 +11,7 @@ struct TodoListView: View {
     @State private var newSubItemText: String = ""
     @State private var isAddingTodo = false
     @State private var newTodoText: String = ""
+    @State private var tasksExpanded = true
     @State private var completedExpanded = false
     @State private var draggingItemID: String?
 
@@ -24,51 +25,53 @@ struct TodoListView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeaderView("Tasks")
+            SectionHeaderView("Tasks", isExpandable: true, isExpanded: $tasksExpanded)
 
-            // Remaining TODOs
-            ForEach(remainingItems) { item in
-                todoRow(item: item, indent: 0)
-                    .onDrag {
-                        draggingItemID = item.id
-                        return NSItemProvider(object: item.id as NSString)
+            if tasksExpanded {
+                // Remaining TODOs
+                ForEach(remainingItems) { item in
+                    todoRow(item: item, indent: 0)
+                        .onDrag {
+                            draggingItemID = item.id
+                            return NSItemProvider(object: item.id as NSString)
+                        }
+                        .onDrop(of: [.text], delegate: TodoDropDelegate(
+                            item: item,
+                            store: store,
+                            draggingItemID: $draggingItemID
+                        ))
+                    ForEach(item.subItems) { sub in
+                        todoRow(item: sub, indent: 1)
                     }
-                    .onDrop(of: [.text], delegate: TodoDropDelegate(
-                        item: item,
-                        store: store,
-                        draggingItemID: $draggingItemID
-                    ))
-                ForEach(item.subItems) { sub in
-                    todoRow(item: sub, indent: 1)
                 }
-            }
 
-            // Add TODO button
-            if isAddingTodo {
-                HStack {
-                    TextField("New TODO", text: $newTodoText, onCommit: commitNewTodo)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 16))
-                        .onExitCommand { isAddingTodo = false; newTodoText = "" }
+                // Add TODO button
+                if isAddingTodo {
+                    HStack {
+                        TextField("New TODO", text: $newTodoText, onCommit: commitNewTodo)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 16))
+                            .onExitCommand { isAddingTodo = false; newTodoText = "" }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
                 }
+
+                Button {
+                    isAddingTodo = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 13))
+                        Text("Add TODO")
+                            .font(.system(size: 15))
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.blue)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.vertical, 10)
             }
-
-            Button {
-                isAddingTodo = true
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13))
-                    Text("Add TODO")
-                        .font(.system(size: 15))
-                }
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.blue)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 10)
 
             // Completed TODOs
             if !completedItems.isEmpty {
@@ -88,7 +91,6 @@ struct TodoListView: View {
                 }
             }
 
-            Divider()
             Spacer().frame(height: 8)
         }
     }

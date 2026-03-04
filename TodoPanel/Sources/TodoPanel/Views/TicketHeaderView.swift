@@ -51,7 +51,6 @@ struct TicketHeaderView: View {
                 }
             }
 
-            Divider()
             Spacer().frame(height: 8)
         }
     }
