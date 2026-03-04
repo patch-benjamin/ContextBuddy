@@ -26,6 +26,7 @@ struct ContentView: View {
         .font(.system(size: uiFontSize))
         .focusedSceneValue(\.activeWindowState, windowState)
         .navigationTitle(windowState.folderURL?.lastPathComponent ?? "ContextBuddy")
+        .toolbarRole(.editor)
         .frame(minWidth: 600, minHeight: 400)
         .task {
             guard windowState.folderURL == nil else { return }

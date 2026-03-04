@@ -90,6 +90,17 @@ struct TodoListView: View {
                     .frame(width: CGFloat(indent) * 16)
             }
 
+            Button {
+                store.toggleComplete(id: item.id)
+            } label: {
+                Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14))
+                    .foregroundStyle(item.isComplete ? .secondary : .primary)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 1)
+            .padding(.trailing, 6)
+
             VStack(alignment: .leading, spacing: 2) {
                 TodoItemView(
                     item: item,
@@ -129,6 +140,11 @@ struct TodoListView: View {
         }
         .contextMenu {
             if !item.isComplete {
+                Button("Edit item") {
+                    editText = item.description
+                    editingID = item.id
+                }
+
                 Button("Open in new tab") {
                     var prompt = "/todo\nWork on: \(item.description)"
                     if !item.refLinks.isEmpty {
@@ -139,11 +155,6 @@ struct TodoListView: View {
 
                 Button("Add sub-item") {
                     addingSubItemParentID = item.id
-                }
-
-                Button("Edit item") {
-                    editText = item.description
-                    editingID = item.id
                 }
             }
         }

@@ -183,6 +183,21 @@ public final class TodoFileStore {
         saveTodos()
     }
 
+    public func toggleComplete(id: String) {
+        if let idx = state.todos.firstIndex(where: { $0.id == id }) {
+            state.todos[idx].isComplete.toggle()
+            saveTodos()
+        } else {
+            for i in state.todos.indices {
+                if let subIdx = state.todos[i].subItems.firstIndex(where: { $0.id == id }) {
+                    state.todos[i].subItems[subIdx].isComplete.toggle()
+                    saveTodos()
+                    return
+                }
+            }
+        }
+    }
+
     public func updateDescription(id: String, description: String) {
         if let idx = state.todos.firstIndex(where: { $0.id == id }) {
             state.todos[idx].description = description

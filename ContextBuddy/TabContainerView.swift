@@ -64,7 +64,8 @@ struct TabContainerView: View {
                         showTodoPanel.toggle()
                     }
                 } label: {
-                    Image(systemName: "checklist")
+                    Image(systemName: showTodoPanel ? "checklist.checked" : "checklist")
+                        .foregroundStyle(showTodoPanel ? Color.accentColor : .secondary)
                 }
                 .help("Toggle TODO Panel")
             }
@@ -301,6 +302,11 @@ struct TabContainerView: View {
             // Transitioned from active → idle on a background tab
             if wasActive && !nowActive && windowState.selectedTabID != tab.id {
                 tabsWithUnreadCompletion.insert(tab.id)
+            }
+        }
+        .onChange(of: activityMonitors[tab.id]?.resolvedSessionId) { _, newId in
+            if let newId {
+                windowState.updateSessionId(tabID: tab.id, sessionId: newId)
             }
         }
     }
