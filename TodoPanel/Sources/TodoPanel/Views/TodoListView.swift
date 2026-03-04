@@ -24,6 +24,18 @@ struct TodoListView: View {
         store.state.todos.filter { $0.isComplete }
     }
 
+    /// Flat list of navigable (non-complete) item IDs in display order.
+    private var navigableIDs: [String] {
+        var ids: [String] = []
+        for item in remainingItems {
+            ids.append(item.id)
+            for sub in item.subItems {
+                ids.append(sub.id)
+            }
+        }
+        return ids
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeaderView("Tasks", isExpandable: true, isExpanded: $tasksExpanded)
@@ -76,6 +88,7 @@ struct TodoListView: View {
 
             // Completed TODOs
             if !completedItems.isEmpty {
+                Spacer().frame(height: 12)
                 SectionHeaderView(
                     "Completed (\(completedItems.count))",
                     isExpandable: true,
@@ -94,6 +107,42 @@ struct TodoListView: View {
 
             Spacer().frame(height: 8)
         }
+        .onKeyPress(.upArrow) {
+            guard editingID == nil, let current = selectedID,
+                  let idx = navigableIDs.firstIndex(of: current), idx > 0 else { return .ignored }
+            selectedID = navigableIDs[idx - 1]
+            return .handled
+        }
+        .onKeyPress(.downArrow) {
+            guard editingID == nil, let current = selectedID,
+                  let idx = navigableIDs.firstIndex(of: current), idx < navigableIDs.count - 1 else { return .ignored }
+            selectedID = navigableIDs[idx + 1]
+            return .handled
+        }
+        .onKeyPress(.return) {
+            guard let current = selectedID else { return .ignored }
+            if editingID == current {
+                // Already editing — commit and dismiss
+                store.updateDescription(id: current, description: editText)
+                editingID = nil
+                return .handled
+            } else if editingID == nil {
+                // Not editing — enter edit mode
+                let allItems = remainingItems.flatMap { [$0] + $0.subItems }
+                if let item = allItems.first(where: { $0.id == current }), !item.isComplete {
+                    editText = item.description
+                    editingID = current
+                    return .handled
+                }
+            }
+            return .ignored
+        }
+        .onDeleteCommand {
+            guard editingID == nil, let current = selectedID else { return }
+            withAnimation { store.deleteTodo(id: current) }
+            selectedID = nil
+        }
+        .focusable(selectedID != nil && editingID == nil)
     }
 
     @ViewBuilder
@@ -191,6 +240,16 @@ struct TodoListView: View {
 
                 Button("Add sub-item") {
                     addingSubItemParentID = item.id
+                }
+
+                Divider()
+
+                Button("Delete", role: .destructive) {
+                    withAnimation { store.deleteTodo(id: item.id) }
+                }
+            } else {
+                Button("Delete", role: .destructive) {
+                    withAnimation { store.deleteTodo(id: item.id) }
                 }
             }
         }

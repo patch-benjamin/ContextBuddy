@@ -74,6 +74,7 @@ When a new tab is created (including the first tab after folder selection), it d
 
 - The picker lists past Claude sessions for the window's folder, sourced from `~/.claude/history.jsonl` and per-session conversation files in `~/.claude/projects/`.
 - Each session row displays two lines of message content: the **first message** of the context on top, and the **last message** below it (both truncated). Below that: relative time ago with absolute date, context % remaining (color-coded: green >60%, yellow 31-60%, red ≤30%), and git branch badge. Metadata items are separated by | dividers.
+- If a session has a **name** (from `sessions-index.json` summary field or Claude's `/rename` command), it is displayed as a **bold title line** above the message preview lines. Named sessions are easier to identify at a glance.
 - Metadata subtitles are **color-coded** by type: date in one color, context remaining in another, and branch in another, for easy visual distinction.
 - Hovering over a context row shows a **tooltip** with the **full last message** (not truncated) and all metadata from the row.
 - An **info button** on each session row opens a **popover** listing all user-input messages from that context, displayed in chronological order in a scrollable list.
@@ -151,7 +152,12 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
   - **Open in new tab** — creates a new tab and launches `claude` with the TODO context injected as initial input.
   - **Add sub-item** — appends an inline-editable sub-item below the item.
   - **Edit item** — makes the description an inline-editable text field. Enter saves.
+- **Delete** — items can be deleted via right-click context menu ("Delete") or by pressing the Delete key when a row is selected. Completed items also have a context menu delete option.
 - **`+ Add TODO`** button at the bottom of the list.
+- **Keyboard navigation** when a row is selected:
+  - **Up/Down arrow keys** move selection between items.
+  - **Enter** toggles edit mode: enters editing with all text selected if not editing, dismisses editing (saving changes) if already editing.
+  - Arrow keys are inactive while in edit mode.
 - **No manual checkbox toggling** — completion state is driven by Claude via the `/todo` skill, not the GUI.
 
 #### Completed TODOs (collapsible, collapsed by default)

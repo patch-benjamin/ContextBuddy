@@ -214,6 +214,21 @@ public final class TodoFileStore {
         }
     }
 
+    public func deleteTodo(id: String) {
+        if let idx = state.todos.firstIndex(where: { $0.id == id }) {
+            state.todos.remove(at: idx)
+            saveTodos()
+        } else {
+            for i in state.todos.indices {
+                if let subIdx = state.todos[i].subItems.firstIndex(where: { $0.id == id }) {
+                    state.todos[i].subItems.remove(at: subIdx)
+                    saveTodos()
+                    return
+                }
+            }
+        }
+    }
+
     public func moveTodo(fromOffsets source: IndexSet, toOffset destination: Int) {
         state.todos.move(fromOffsets: source, toOffset: destination)
         saveTodos()
