@@ -151,7 +151,7 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
 #### Remaining TODOs
 
 - Scrollable list of unchecked TODO items.
-- Each row shows the description text.
+- Each row shows the item identifier (e.g., T3) followed by the description text. The identifier is displayed in a monospaced font to distinguish it from the description.
 - Ref links appear on their own lines below the description, tappable, showing the filename.
 - Sub-items are indented beneath their parent.
 - **Right-click context menu on section header:**

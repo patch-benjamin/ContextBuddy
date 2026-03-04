@@ -1,4 +1,5 @@
 ---
+name: todo-context
 description: Read or append to the current ticket's context.md. Use to view decisions/architecture or add notes.
 ---
 

@@ -16,10 +16,15 @@ struct TodoItemView: View {
                     .font(.system(size: 16))
                     .onExitCommand(perform: onCancelEdit)
             } else {
-                Text(item.description)
-                    .font(.system(size: 16))
-                    .strikethrough(item.isComplete)
-                    .foregroundStyle(item.isComplete ? .secondary : .primary)
+                HStack(spacing: 4) {
+                    Text(item.id)
+                        .font(.system(size: 14, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    Text(item.description)
+                        .font(.system(size: 16))
+                        .strikethrough(item.isComplete)
+                        .foregroundStyle(item.isComplete ? .secondary : .primary)
+                }
             }
 
             // Ref links

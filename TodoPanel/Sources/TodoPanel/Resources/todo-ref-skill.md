@@ -1,4 +1,5 @@
 ---
+name: todo-ref
 description: Save a conversation artifact (design, spec, decision, research) to a TODO's reference docs and update its ref link.
 ---
 

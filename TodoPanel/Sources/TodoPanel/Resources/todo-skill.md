@@ -1,4 +1,5 @@
 ---
+name: todo
 description: Persistent ticket TODO tracking across contexts. Initialize, resume, and manage TODO state for Jira tickets.
 ---
 

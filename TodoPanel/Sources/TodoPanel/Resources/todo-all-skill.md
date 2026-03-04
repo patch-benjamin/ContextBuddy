@@ -1,4 +1,5 @@
 ---
+name: todo-all
 description: Dump all ticket state — TODOs, context, and reference docs — into the current conversation for full context.
 ---
 
