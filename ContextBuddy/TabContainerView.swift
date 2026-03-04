@@ -296,58 +296,35 @@ struct TabContainerView: View {
     }
 
     private func tabButton(for tab: TabInfo) -> some View {
-        let isMonitorActive = activityMonitors[tab.id]?.isActive == true
-        let hasUnread = tabsWithUnreadCompletion.contains(tab.id)
+        let monitor = activityMonitors[tab.id]
 
-        return HStack(spacing: 4) {
-            if isMonitorActive {
-                ProgressView()
-                    .controlSize(.small)
-            } else if hasUnread {
-                Circle()
-                    .fill(Color.accentColor)
-                    .frame(width: 6, height: 6)
-            }
-
-            Text(tab.label)
-                .lineLimit(1)
-
-            if windowState.tabs.count > 1 {
-                Button {
-                    if case .pickingSession = tab.phase {
-                        windowState.closeTab(id: tab.id)
-                    } else {
-                        tabPendingClose = tab
-                    }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption2)
+        return TabButtonView(
+            tab: tab,
+            monitor: monitor,
+            isSelected: windowState.selectedTabID == tab.id,
+            hasUnread: tabsWithUnreadCompletion.contains(tab.id),
+            showClose: windowState.tabs.count > 1,
+            onSelect: { windowState.selectedTabID = tab.id },
+            onClose: {
+                if case .pickingSession = tab.phase {
+                    windowState.closeTab(id: tab.id)
+                } else {
+                    tabPendingClose = tab
                 }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(
-            windowState.selectedTabID == tab.id
-                ? Color.accentColor.opacity(0.15)
-                : Color.clear
+            },
+            onUnread: { tabsWithUnreadCompletion.insert(tab.id) },
+            isBackground: windowState.selectedTabID != tab.id,
+            tooltip: tabTooltip(for: tab)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            windowState.selectedTabID = tab.id
-        }
-        .help(tabTooltip(for: tab))
-        .onChange(of: isMonitorActive) { wasActive, nowActive in
-            // Transitioned from active → idle on a background tab
-            if wasActive && !nowActive && windowState.selectedTabID != tab.id {
-                tabsWithUnreadCompletion.insert(tab.id)
-            }
-        }
-        .onChange(of: activityMonitors[tab.id]?.resolvedSessionId) { _, newId in
+        .onChange(of: monitor?.resolvedSessionId) { _, newId in
             if let newId {
                 windowState.updateSessionId(tabID: tab.id, sessionId: newId)
+            }
+        }
+        .onChange(of: monitor?.sessionName) { _, newName in
+            if let newName, let index = windowState.tabs.firstIndex(where: { $0.id == tab.id }) {
+                windowState.tabs[index].label = newName
+                windowState.changeVersion += 1
             }
         }
     }
@@ -549,6 +526,57 @@ struct TabContainerView: View {
                         isDragging: $composeDragging
                     )
                 }
+            }
+        }
+    }
+}
+
+/// Separate view to ensure proper @Observable tracking for activity monitors.
+/// When `monitor.isActive` changes, this view re-renders independently.
+private struct TabButtonView: View {
+    let tab: TabInfo
+    var monitor: SessionActivityMonitor?
+    let isSelected: Bool
+    let hasUnread: Bool
+    let showClose: Bool
+    let onSelect: () -> Void
+    let onClose: () -> Void
+    let onUnread: () -> Void
+    let isBackground: Bool
+    let tooltip: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if monitor?.isActive == true {
+                ProgressView()
+                    .controlSize(.small)
+            } else if hasUnread {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 6, height: 6)
+            }
+
+            Text(tab.label)
+                .lineLimit(1)
+
+            if showClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.caption2)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelect)
+        .help(tooltip)
+        .onChange(of: monitor?.isActive) { wasActive, nowActive in
+            if wasActive == true && nowActive != true && isBackground {
+                onUnread()
             }
         }
     }

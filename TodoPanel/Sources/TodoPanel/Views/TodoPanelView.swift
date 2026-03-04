@@ -29,12 +29,11 @@ public struct TodoPanelView: View {
         .frame(minWidth: 200)
         .task {
             initializeStore()
+            checkSkills()
         }
         .onChange(of: isVisible) { _, visible in
             if visible {
-                let checker = SkillInstallChecker(folderPath: folderPath)
-                checker.check()
-                skillChecker = checker
+                checkSkills()
             }
         }
     }
@@ -71,18 +70,35 @@ public struct TodoPanelView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "checklist")
-                .font(.system(size: 24))
-                .foregroundStyle(.secondary)
-            Text("No ticket found")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-            Text("Run /todo in a Claude session to initialize")
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
+        VStack(spacing: 0) {
+            if let checker = skillChecker, checker.shouldShowBanner {
+                SkillBannerView(checker: checker)
+                    .padding(.bottom, 8)
+            }
+
+            Spacer()
+
+            VStack(spacing: 8) {
+                Image(systemName: "checklist")
+                    .font(.system(size: 24))
+                    .foregroundStyle(.secondary)
+                Text("No ticket found")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Text("Run /todo in a Claude session to initialize")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+            }
+
+            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func checkSkills() {
+        let checker = SkillInstallChecker(folderPath: folderPath)
+        checker.check()
+        skillChecker = checker
     }
 
     private func initializeStore() {

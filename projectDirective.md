@@ -157,8 +157,8 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
 - **Right-click context menu on section header:**
   - **Remove All** — deletes all TODO items (both remaining and completed).
 - **Right-click context menu** on each item:
-  - **Start work** — creates a new tab and launches `claude` with the TODO context injected as initial input. The prompt includes a `/rename implement-<todoName>` command to auto-name the tab.
-  - **Brainstorm todo item** — opens a sheet showing the todo text, file references, and a text field for additional thoughts. "Start Brainstorm" opens a new tab with the prompt `brainstorm todo item: <description>` plus any references and additional context appended. The prompt includes a `/rename Brainstorm-<todoName>` command to auto-name the tab.
+  - **Start work** — If the todo has sub-items, presents an alert listing the parent item and all sub-items with checkboxes. A "Select All" checkbox toggles all items. Buttons are "Start Work" and "Cancel". If the todo has no sub-items, skips the alert. Creates a new tab and launches `claude` with the TODO context injected as initial input. The prompt includes the todo ID, description, selected sub-item IDs/names (if any), relevant refs, and a `/rename implement-<todoName>` command to auto-name the tab.
+  - **Brainstorm todo item** — opens a sheet showing the todo text, file references, and a text field for additional thoughts. "Start Brainstorm" opens a new tab with the prompt `brainstorm todo item: <id> <description>` plus any references and additional context appended. The prompt includes the todo ID and a `/rename Brainstorm-<todoName>` command to auto-name the tab.
   - **Add sub-item** — appends an inline-editable sub-item below the item.
   - **Edit item** — makes the description an inline-editable text field. Enter saves.
 - **Delete** — items can be deleted via right-click context menu ("Delete") or by pressing the Delete key when a row is selected. Completed items also have a context menu delete option.

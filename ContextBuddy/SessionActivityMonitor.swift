@@ -14,6 +14,8 @@ final class SessionActivityMonitor {
     /// For known sessions this equals the initial sessionId; for new sessions
     /// it is discovered by watching for the most recently modified file.
     private(set) var resolvedSessionId: String?
+    /// The session name from sessions-index.json, updated periodically.
+    private(set) var sessionName: String?
 
     private let sessionId: String?
     private let folderPath: String
@@ -21,6 +23,8 @@ final class SessionActivityMonitor {
     private var resolvedPath: String?
     private let activeThreshold: TimeInterval = 3.0
     private let pollInterval: TimeInterval = 1.5
+    private var namePollCounter = 0
+    private let namePollFrequency = 4 // check name every ~6 seconds (4 × 1.5s)
 
     init(sessionId: String?, folderPath: String) {
         self.sessionId = sessionId
@@ -60,6 +64,44 @@ final class SessionActivityMonitor {
 
         let age = Date().timeIntervalSince(modDate)
         isActive = age < activeThreshold
+
+        // Periodically check for session name changes
+        namePollCounter += 1
+        if namePollCounter >= namePollFrequency {
+            namePollCounter = 0
+            pollSessionName()
+        }
+    }
+
+    private func pollSessionName() {
+        guard let sid = resolvedSessionId ?? sessionId else { return }
+        let fm = FileManager.default
+        let projectsDir = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude/projects")
+        let encodedPath = Self.encodePath(folderPath)
+
+        guard let allDirs = try? fm.contentsOfDirectory(atPath: projectsDir.path) else { return }
+        let matchingDirs = allDirs.filter { $0 == encodedPath || $0.hasPrefix(encodedPath + "-") }
+
+        for dir in matchingDirs {
+            let indexFile = projectsDir.appendingPathComponent(dir).appendingPathComponent("sessions-index.json")
+            guard let data = try? Data(contentsOf: indexFile),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let entries = json["entries"] as? [[String: Any]] else {
+                continue
+            }
+            for entry in entries {
+                if let entryId = entry["sessionId"] as? String,
+                   entryId == sid,
+                   let summary = entry["summary"] as? String,
+                   !summary.isEmpty {
+                    if sessionName != summary {
+                        sessionName = summary
+                    }
+                    return
+                }
+            }
+        }
     }
 
     private func updateResolvedSessionId() {

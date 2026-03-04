@@ -17,6 +17,8 @@ struct TodoListView: View {
     @State private var draggingItemID: String?
     @State private var brainstormItem: TodoItem?
     @State private var brainstormText: String = ""
+    @State private var startWorkItem: TodoItem?
+    @State private var selectedSubItemIDs: Set<String> = []
 
     private var remainingItems: [TodoItem] {
         store.state.todos.filter { !$0.isComplete }
@@ -194,6 +196,21 @@ struct TodoListView: View {
                 }
             )
         }
+        .sheet(item: $startWorkItem) { item in
+            StartWorkSubItemSheet(
+                item: item,
+                selectedSubItemIDs: $selectedSubItemIDs,
+                onStart: {
+                    onOpenTab(buildStartWorkPrompt(item: item, selectedSubIDs: selectedSubItemIDs))
+                    startWorkItem = nil
+                    selectedSubItemIDs = []
+                },
+                onCancel: {
+                    startWorkItem = nil
+                    selectedSubItemIDs = []
+                }
+            )
+        }
     }
 
     @ViewBuilder
@@ -268,13 +285,12 @@ struct TodoListView: View {
                 }
 
                 Button("Start work") {
-                    let slug = todoSlug(item.description)
-                    var prompt = "/todo\nWork on: \(item.description)"
-                    if !item.refLinks.isEmpty {
-                        prompt += "\nRelevant refs: \(item.refLinks.joined(separator: ", "))"
+                    if item.subItems.isEmpty {
+                        onOpenTab(buildStartWorkPrompt(item: item, selectedSubIDs: []))
+                    } else {
+                        selectedSubItemIDs = Set(item.subItems.map(\.id))
+                        startWorkItem = item
                     }
-                    prompt += "\n/rename implement-\(slug)"
-                    onOpenTab(prompt)
                 }
 
                 Button("Brainstorm todo item") {
@@ -298,6 +314,21 @@ struct TodoListView: View {
                 }
             }
         }
+    }
+
+    private func buildStartWorkPrompt(item: TodoItem, selectedSubIDs: Set<String>) -> String {
+        let slug = todoSlug(item.description)
+        var prompt = "/todo\nWork on \(item.id): \(item.description)"
+        if !selectedSubIDs.isEmpty {
+            let selected = item.subItems.filter { selectedSubIDs.contains($0.id) }
+            let subList = selected.map { "\($0.id): \($0.description)" }.joined(separator: ", ")
+            prompt += "\nSub-items: \(subList)"
+        }
+        if !item.refLinks.isEmpty {
+            prompt += "\nRelevant refs: \(item.refLinks.joined(separator: ", "))"
+        }
+        prompt += "\n/rename implement-\(slug)"
+        return prompt
     }
 
     private func commitNewTodo() {
@@ -364,7 +395,7 @@ private struct BrainstormSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Start Brainstorm") {
                     let slug = todoSlug(item.description)
-                    var prompt = "brainstorm todo item: \(item.description)"
+                    var prompt = "brainstorm todo item \(item.id): \(item.description)"
                     if !item.refLinks.isEmpty {
                         prompt += "\nRelevant refs: \(item.refLinks.joined(separator: ", "))"
                     }
@@ -376,6 +407,77 @@ private struct BrainstormSheet: View {
                     onStart(prompt)
                 }
                 .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 400)
+    }
+}
+
+// MARK: - Start Work Sub-Item Sheet
+
+private struct StartWorkSubItemSheet: View {
+    let item: TodoItem
+    @Binding var selectedSubItemIDs: Set<String>
+    let onStart: () -> Void
+    let onCancel: () -> Void
+
+    private var allSelected: Bool {
+        item.subItems.allSatisfy { selectedSubItemIDs.contains($0.id) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Start Work")
+                .font(.headline)
+
+            Text(item.description)
+                .font(.system(size: 14))
+
+            Divider()
+
+            Text("Select sub-items to include:")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Toggle("Select All", isOn: Binding(
+                get: { allSelected },
+                set: { selectAll in
+                    if selectAll {
+                        selectedSubItemIDs = Set(item.subItems.map(\.id))
+                    } else {
+                        selectedSubItemIDs.removeAll()
+                    }
+                }
+            ))
+            .toggleStyle(.checkbox)
+            .font(.system(size: 14, weight: .medium))
+
+            ForEach(item.subItems) { sub in
+                Toggle(
+                    "\(sub.id): \(sub.description)",
+                    isOn: Binding(
+                        get: { selectedSubItemIDs.contains(sub.id) },
+                        set: { isOn in
+                            if isOn {
+                                selectedSubItemIDs.insert(sub.id)
+                            } else {
+                                selectedSubItemIDs.remove(sub.id)
+                            }
+                        }
+                    )
+                )
+                .toggleStyle(.checkbox)
+                .font(.system(size: 14))
+                .padding(.leading, 16)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { onCancel() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Start Work") { onStart() }
+                    .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
