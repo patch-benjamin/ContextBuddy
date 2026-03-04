@@ -5,6 +5,7 @@ struct TodoListView: View {
     let ticketDir: String
     let onOpenTab: (String) -> Void
 
+    @State private var selectedID: String?
     @State private var editingID: String?
     @State private var editText: String = ""
     @State private var addingSubItemParentID: String?
@@ -149,13 +150,24 @@ struct TodoListView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 10)
+        .background(selectedID == item.id && !item.isComplete ? Color.accentColor.opacity(0.1) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
-            if !item.isComplete && editingID != item.id {
-                editText = item.description
-                editingID = item.id
+            if !item.isComplete {
+                if editingID == item.id {
+                    // Already editing, do nothing
+                } else if selectedID == item.id {
+                    // Second click on selected row → enter edit mode
+                    editText = item.description
+                    editingID = item.id
+                } else {
+                    // First click → select only
+                    editingID = nil
+                    selectedID = item.id
+                }
             } else {
                 editingID = nil
+                selectedID = nil
             }
         }
         .opacity(draggingItemID == item.id ? 0.4 : 1.0)

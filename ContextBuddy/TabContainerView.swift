@@ -17,6 +17,7 @@ struct TabContainerView: View {
     @State private var todoPanelWidth: CGFloat = 300
     @GestureState private var todoPanelDragOffset: CGFloat = 0
     @State private var todoPanelDragging = false
+    @State private var todoPanelAnimating = false
     @State private var pendingPrompts: [UUID: String] = [:]
     @State private var audioToggling: Set<String> = []
 
@@ -63,9 +64,7 @@ struct TabContainerView: View {
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showTodoPanel.toggle()
-                    }
+                    toggleTodoPanel()
                 } label: {
                     Image(systemName: showTodoPanel ? "checklist.checked" : "checklist")
                         .foregroundStyle(showTodoPanel ? Color.accentColor : .secondary)
@@ -96,9 +95,7 @@ struct TabContainerView: View {
             }
         }
         .focusedSceneValue(\.toggleTodoPanel) {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                showTodoPanel.toggle()
-            }
+            toggleTodoPanel()
         }
         .onChange(of: windowState.selectedTabID) { _, newID in
             if let newID {
@@ -112,6 +109,16 @@ struct TabContainerView: View {
                   let ref = terminalRefs[tabID],
                   ref.terminalView?.window === window else { return }
             focusActiveInput()
+        }
+    }
+
+    private func toggleTodoPanel() {
+        todoPanelAnimating = true
+        withAnimation(.easeInOut(duration: 0.2)) {
+            showTodoPanel.toggle()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            todoPanelAnimating = false
         }
     }
 
@@ -472,7 +479,7 @@ struct TabContainerView: View {
                                 .controlSize(.large)
                         }
 
-                        if composeDragging || todoPanelDragging {
+                        if composeDragging || todoPanelDragging || todoPanelAnimating {
                             Color(nsColor: .windowBackgroundColor)
                         }
                     }

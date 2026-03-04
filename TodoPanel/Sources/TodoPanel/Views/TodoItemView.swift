@@ -12,8 +12,7 @@ struct TodoItemView: View {
         VStack(alignment: .leading, spacing: 4) {
             // Description
             if isEditing {
-                TextField("Description", text: $editText, onCommit: onCommitEdit)
-                    .textFieldStyle(.roundedBorder)
+                FocusedTextField(text: $editText, onCommit: onCommitEdit)
                     .font(.system(size: 16))
                     .onExitCommand(perform: onCancelEdit)
             } else {
