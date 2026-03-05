@@ -60,7 +60,7 @@ struct TabContainerView: View {
                             openTabWithPrompt(prompt)
                         }
                     )
-                    .frame(width: showTodoPanel ? min(max(todoPanelWidth - todoPanelDragOffset, 200), 600) : 0)
+                    .frame(width: showTodoPanel ? max(todoPanelWidth - todoPanelDragOffset, 200) : 0)
                     .clipped()
                 }
             }
@@ -243,7 +243,7 @@ struct TabContainerView: View {
                     }
                     .onEnded { value in
                         let newWidth = todoPanelWidth - value.translation.width
-                        todoPanelWidth = min(max(newWidth, 200), 600)
+                        todoPanelWidth = max(newWidth, 200)
                         todoPanelDragging = false
                     }
             )
