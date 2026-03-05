@@ -10,19 +10,16 @@ final class SkillInstallChecker {
 
     struct SkillInfo {
         let bundledResourceName: String
-        /// The skill directory name inside todoApp/ (e.g. "todo" → todoApp/todo/SKILL.md)
-        let skillDirName: String
+        /// The command file name (e.g. "todo" → todo.md)
+        let fileName: String
         let displayName: String
     }
 
-    /// The managed folder name inside .claude/skills/
-    static let managedFolderName = "todoApp"
-
     static let skills: [SkillInfo] = [
-        SkillInfo(bundledResourceName: "todo-skill", skillDirName: "todo", displayName: "/todo"),
-        SkillInfo(bundledResourceName: "todo-context-skill", skillDirName: "todo-context", displayName: "/todo-context"),
-        SkillInfo(bundledResourceName: "todo-all-skill", skillDirName: "todo-all", displayName: "/todo-all"),
-        SkillInfo(bundledResourceName: "todo-ref-skill", skillDirName: "todo-ref", displayName: "/todo-ref"),
+        SkillInfo(bundledResourceName: "todo-skill", fileName: "todo.md", displayName: "/todo"),
+        SkillInfo(bundledResourceName: "todo-context-skill", fileName: "todo-context.md", displayName: "/todo-context"),
+        SkillInfo(bundledResourceName: "todo-all-skill", fileName: "todo-all.md", displayName: "/todo-all"),
+        SkillInfo(bundledResourceName: "todo-ref-skill", fileName: "todo-ref.md", displayName: "/todo-ref"),
     ]
 
     private(set) var skillStatuses: [String: Status] = [:]
@@ -35,22 +32,22 @@ final class SkillInstallChecker {
         self.folderPath = folderPath
     }
 
-    private func repoSkillPath(for skill: SkillInfo) -> String {
-        "\(folderPath)/.claude/skills/\(Self.managedFolderName)/\(skill.skillDirName)/SKILL.md"
+    private func repoCommandPath(for skill: SkillInfo) -> String {
+        "\(folderPath)/.claude/commands/\(skill.fileName)"
     }
 
-    private func homeSkillPath(for skill: SkillInfo) -> String {
+    private func homeCommandPath(for skill: SkillInfo) -> String {
         fm.homeDirectoryForCurrentUser
-            .appendingPathComponent(".claude/skills/\(Self.managedFolderName)/\(skill.skillDirName)/SKILL.md").path
+            .appendingPathComponent(".claude/commands/\(skill.fileName)").path
     }
 
-    private func repoManagedFolder() -> String {
-        "\(folderPath)/.claude/skills/\(Self.managedFolderName)"
+    private func repoCommandsFolder() -> String {
+        "\(folderPath)/.claude/commands"
     }
 
-    private func homeManagedFolder() -> String {
+    private func homeCommandsFolder() -> String {
         fm.homeDirectoryForCurrentUser
-            .appendingPathComponent(".claude/skills/\(Self.managedFolderName)").path
+            .appendingPathComponent(".claude/commands").path
     }
 
     private func loadBundledContent(for skill: SkillInfo) -> String? {
@@ -81,8 +78,8 @@ final class SkillInstallChecker {
                 continue
             }
 
-            let repoContent = try? String(contentsOfFile: repoSkillPath(for: skill), encoding: .utf8)
-            let homeContent = try? String(contentsOfFile: homeSkillPath(for: skill), encoding: .utf8)
+            let repoContent = try? String(contentsOfFile: repoCommandPath(for: skill), encoding: .utf8)
+            let homeContent = try? String(contentsOfFile: homeCommandPath(for: skill), encoding: .utf8)
 
             if repoContent == nil && homeContent == nil {
                 statuses[skill.displayName] = .notInstalled
@@ -93,24 +90,24 @@ final class SkillInstallChecker {
             }
         }
 
-        // Check for stale skills in the managed folder that are no longer in the manifest
-        checkForStaleSkills(in: repoManagedFolder(), statuses: &statuses)
-        checkForStaleSkills(in: homeManagedFolder(), statuses: &statuses)
+        // Check for stale commands that are no longer in the manifest
+        checkForStaleCommands(in: repoCommandsFolder(), statuses: &statuses)
+        checkForStaleCommands(in: homeCommandsFolder(), statuses: &statuses)
 
         skillStatuses = statuses
     }
 
-    /// Detects skill directories in the managed folder that aren't in the current manifest.
-    private func checkForStaleSkills(in managedPath: String, statuses: inout [String: Status]) {
-        guard fm.fileExists(atPath: managedPath),
-              let contents = try? fm.contentsOfDirectory(atPath: managedPath) else { return }
+    /// Detects command files in the commands folder that aren't in the current manifest.
+    private func checkForStaleCommands(in commandsPath: String, statuses: inout [String: Status]) {
+        guard fm.fileExists(atPath: commandsPath),
+              let contents = try? fm.contentsOfDirectory(atPath: commandsPath) else { return }
 
-        let knownDirNames = Set(Self.skills.map(\.skillDirName))
-        for entry in contents where !knownDirNames.contains(entry) {
-            let skillMdPath = "\(managedPath)/\(entry)/SKILL.md"
-            if fm.fileExists(atPath: skillMdPath) {
-                // This is a skill directory that's no longer in our manifest — mark for removal
-                let displayName = "/\(entry)"
+        let knownFileNames = Set(Self.skills.map(\.fileName))
+        for entry in contents where entry.hasSuffix(".md") && !knownFileNames.contains(entry) {
+            // Only flag files that look like our old commands (todo-*.md pattern)
+            let baseName = (entry as NSString).deletingPathExtension
+            if baseName.hasPrefix("todo") {
+                let displayName = "/\(baseName)"
                 if statuses[displayName] == nil {
                     statuses[displayName] = .outdated
                 }
@@ -174,8 +171,8 @@ final class SkillInstallChecker {
         var foundInHome = false
 
         for skill in Self.skills {
-            let repoExists = fm.fileExists(atPath: repoSkillPath(for: skill))
-            let homeExists = fm.fileExists(atPath: homeSkillPath(for: skill))
+            let repoExists = fm.fileExists(atPath: repoCommandPath(for: skill))
+            let homeExists = fm.fileExists(atPath: homeCommandPath(for: skill))
 
             if repoExists { foundInRepo = true }
             if homeExists { foundInHome = true }
@@ -209,16 +206,10 @@ final class SkillInstallChecker {
     }
 
     func install(toRepo: Bool) -> Bool {
-        let managedPath = toRepo ? repoManagedFolder() : homeManagedFolder()
+        // Clean up legacy .claude/skills/todoApp/ directories from before this migration
+        cleanupLegacySkills(toRepo: toRepo)
 
-        // Wipe the entire managed folder to remove stale/renamed skills
-        if fm.fileExists(atPath: managedPath) {
-            try? fm.removeItem(atPath: managedPath)
-        }
-
-        // Also clean up legacy .claude/commands/ files from before the migration
-        cleanupLegacyCommands(toRepo: toRepo)
-
+        let commandsDir = toRepo ? repoCommandsFolder() : homeCommandsFolder()
         var allSucceeded = true
 
         for skill in Self.skills {
@@ -227,17 +218,19 @@ final class SkillInstallChecker {
                 continue
             }
 
-            let targetPath = toRepo ? repoSkillPath(for: skill) : homeSkillPath(for: skill)
-            let targetDir = (targetPath as NSString).deletingLastPathComponent
+            let targetPath = toRepo ? repoCommandPath(for: skill) : homeCommandPath(for: skill)
 
             do {
-                try fm.createDirectory(atPath: targetDir, withIntermediateDirectories: true)
+                try fm.createDirectory(atPath: commandsDir, withIntermediateDirectories: true)
                 try bundled.write(toFile: targetPath, atomically: true, encoding: .utf8)
                 skillStatuses[skill.displayName] = .upToDate
             } catch {
                 allSucceeded = false
             }
         }
+
+        // Remove stale command files (e.g. renamed/removed commands)
+        removeStaleCommands(in: commandsDir)
 
         // Clear any stale entries from the status map
         let knownDisplayNames = Set(Self.skills.map(\.displayName))
@@ -248,21 +241,29 @@ final class SkillInstallChecker {
         return allSucceeded
     }
 
-    /// Remove old .claude/commands/ files from before the skills migration.
-    private static let legacyCommandFileNames = ["todo.md", "todo-context.md", "todo-all.md", "todo-ref.md"]
+    /// Remove stale todo-prefixed command files not in the current manifest.
+    private func removeStaleCommands(in commandsDir: String) {
+        guard let contents = try? fm.contentsOfDirectory(atPath: commandsDir) else { return }
+        let knownFileNames = Set(Self.skills.map(\.fileName))
+        for entry in contents where entry.hasSuffix(".md") && !knownFileNames.contains(entry) {
+            let baseName = (entry as NSString).deletingPathExtension
+            if baseName.hasPrefix("todo") {
+                try? fm.removeItem(atPath: "\(commandsDir)/\(entry)")
+            }
+        }
+    }
 
-    private func cleanupLegacyCommands(toRepo: Bool) {
-        for fileName in Self.legacyCommandFileNames {
-            let path: String
-            if toRepo {
-                path = "\(folderPath)/.claude/commands/\(fileName)"
-            } else {
-                path = fm.homeDirectoryForCurrentUser
-                    .appendingPathComponent(".claude/commands/\(fileName)").path
-            }
-            if fm.fileExists(atPath: path) {
-                try? fm.removeItem(atPath: path)
-            }
+    /// Remove old .claude/skills/todoApp/ directories from before the commands migration.
+    private func cleanupLegacySkills(toRepo: Bool) {
+        let legacyPath: String
+        if toRepo {
+            legacyPath = "\(folderPath)/.claude/skills/todoApp"
+        } else {
+            legacyPath = fm.homeDirectoryForCurrentUser
+                .appendingPathComponent(".claude/skills/todoApp").path
+        }
+        if fm.fileExists(atPath: legacyPath) {
+            try? fm.removeItem(atPath: legacyPath)
         }
     }
 }
