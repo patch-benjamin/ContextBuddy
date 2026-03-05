@@ -115,7 +115,7 @@ struct ComposeView: View {
             }
             .buttonStyle(.plain)
 
-            ComposeTextEditor(text: $text, onDismiss: dismiss, singleLine: true)
+            ComposeTextEditor(text: $text, onDismiss: dismiss, onSubmit: submit, singleLine: true)
 
             Button(action: submit) {
                 Image(systemName: "paperplane.fill")
@@ -130,7 +130,7 @@ struct ComposeView: View {
 
     private var editorArea: some View {
         VStack(spacing: 0) {
-            ComposeTextEditor(text: $text, onDismiss: dismiss, onContentHeightChange: { newHeight in
+            ComposeTextEditor(text: $text, onDismiss: dismiss, onSubmit: submit, onContentHeightChange: { newHeight in
                     contentHeight = newHeight
                 })
                 .padding(.horizontal, 8)
@@ -168,6 +168,7 @@ struct ComposeView: View {
 struct ComposeTextEditor: NSViewRepresentable {
     @Binding var text: String
     var onDismiss: (() -> Void)?
+    var onSubmit: (() -> Void)?
     var onContentHeightChange: ((CGFloat) -> Void)?
     var singleLine: Bool = false
 
@@ -180,6 +181,7 @@ struct ComposeTextEditor: NSViewRepresentable {
         let textView = SubmittableTextView()
         textView.delegate = context.coordinator
         textView.dismissHandler = onDismiss
+        textView.submitHandler = onSubmit
         textView.isRichText = false
         textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -233,6 +235,7 @@ struct ComposeTextEditor: NSViewRepresentable {
             textView.scrollRangeToVisible(NSRange(location: text.utf16.count, length: 0))
         }
         textView.dismissHandler = onDismiss
+        textView.submitHandler = onSubmit
 
         // Show scroller only when content exceeds max height
         if !singleLine {
@@ -270,10 +273,23 @@ struct ComposeTextEditor: NSViewRepresentable {
 
 class SubmittableTextView: NSTextView {
     var dismissHandler: (() -> Void)?
+    var submitHandler: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { // Escape
             dismissHandler?()
+            return
+        }
+
+        if event.keyCode == 36 { // Return/Enter
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if flags.contains(.shift) || flags.contains(.control) {
+                // Shift+Enter or Ctrl+Enter → insert newline
+                super.keyDown(with: event)
+            } else {
+                // Plain Enter → submit
+                submitHandler?()
+            }
             return
         }
 

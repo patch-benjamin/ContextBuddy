@@ -251,7 +251,18 @@ struct TodoListView: View {
                     },
                     onCancelEdit: { editingID = nil }
                 )
-
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                if !item.isComplete {
+                    editText = item.description
+                    editingID = item.id
+                    selectedID = item.id
+                }
+            }
+            .onTapGesture(count: 1) {
+                // Single tap on the text area does nothing extra;
+                // row-level single tap handles selection & collapse
             }
 
             Spacer()
@@ -279,18 +290,21 @@ struct TodoListView: View {
         .padding(.vertical, 10)
         .background(selectedID == item.id && !item.isComplete ? Color.accentColor.opacity(0.1) : Color.clear)
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            if !item.isComplete {
-                editText = item.description
-                editingID = item.id
-                selectedID = item.id
-            }
-        }
         .onTapGesture(count: 1) {
             if !item.isComplete {
                 if editingID != item.id {
                     editingID = nil
                     selectedID = item.id
+                    // Collapse/expand if item has sub-items
+                    if indent == 0 && !item.subItems.isEmpty {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            if collapsedItemIDs.contains(item.id) {
+                                collapsedItemIDs.remove(item.id)
+                            } else {
+                                collapsedItemIDs.insert(item.id)
+                            }
+                        }
+                    }
                 }
             } else {
                 editingID = nil

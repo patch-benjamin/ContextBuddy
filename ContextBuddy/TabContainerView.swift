@@ -27,7 +27,11 @@ struct TabContainerView: View {
         }
 
         var icon: String {
-            return "waveform"
+            switch self {
+            case .off: return "person.wave.2"
+            case .low: return "waveform"
+            case .high: return "waveform"
+            }
         }
     }
 
@@ -130,6 +134,7 @@ struct TabContainerView: View {
                   let ref = terminalRefs[tabID],
                   ref.terminalView?.window === window else { return }
             focusActiveInput()
+            refreshAudioStatus()
         }
     }
 
@@ -302,35 +307,27 @@ struct TabContainerView: View {
         case .off:
             // off → low: enable speak-waiting
             audioToggling.insert("speak-waiting")
-            Task.detached {
-                let output = Self.runScript(script, arguments: ["speak-waiting", "on"])
-                await MainActor.run {
-                    parseAudioOutput(output)
-                    audioToggling.remove("speak-waiting")
-                }
+            Self.runScriptAsync(script, arguments: ["speak-waiting", "on"]) { output in
+                parseAudioOutput(output)
+                audioToggling.remove("speak-waiting")
             }
         case .low:
             // low → high: disable speak-waiting, enable speak
             audioToggling.insert("speak")
             audioToggling.insert("speak-waiting")
-            Task.detached {
-                let _ = Self.runScript(script, arguments: ["speak-waiting", "off"])
-                let output = Self.runScript(script, arguments: ["speak", "on"])
-                await MainActor.run {
-                    parseAudioOutput(output)
-                    audioToggling.remove("speak")
-                    audioToggling.remove("speak-waiting")
+            Self.runScriptAsync(script, arguments: ["speak-waiting", "off"]) { _ in
+                Self.runScriptAsync(script, arguments: ["speak", "on"]) { output in
+                    self.parseAudioOutput(output)
+                    self.audioToggling.remove("speak")
+                    self.audioToggling.remove("speak-waiting")
                 }
             }
         case .high:
             // high → off: disable speak
             audioToggling.insert("speak")
-            Task.detached {
-                let output = Self.runScript(script, arguments: ["speak", "off"])
-                await MainActor.run {
-                    parseAudioOutput(output)
-                    audioToggling.remove("speak")
-                }
+            Self.runScriptAsync(script, arguments: ["speak", "off"]) { output in
+                parseAudioOutput(output)
+                audioToggling.remove("speak")
             }
         }
     }
@@ -339,21 +336,17 @@ struct TabContainerView: View {
         audioToggling.insert(type)
         let script = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
-        Task.detached {
-            let output = Self.runScript(script, arguments: [type, "toggle"])
-            await MainActor.run {
-                parseAudioOutput(output)
-                audioToggling.remove(type)
-            }
+        Self.runScriptAsync(script, arguments: [type, "toggle"]) { output in
+            parseAudioOutput(output)
+            audioToggling.remove(type)
         }
     }
 
     private func refreshAudioStatus() {
         let script = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
-        Task.detached {
-            let output = Self.runScript(script, arguments: ["all", "status"])
-            await MainActor.run { parseAudioOutput(output) }
+        Self.runScriptAsync(script, arguments: ["all", "status"]) { output in
+            parseAudioOutput(output)
         }
     }
 
@@ -371,21 +364,25 @@ struct TabContainerView: View {
         else if output.contains("Music: off") { musicOn = false }
     }
 
-    private static func runScript(_ path: String, arguments: [String]) -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [path] + arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do {
-            try process.run()
-        } catch {
-            return ""
+    private static func runScriptAsync(_ path: String, arguments: [String], completion: @escaping @MainActor (String) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = [path] + arguments
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            do {
+                try process.run()
+            } catch {
+                DispatchQueue.main.async { completion("") }
+                return
+            }
+            process.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let output = String(data: data, encoding: .utf8) ?? ""
+            DispatchQueue.main.async { completion(output) }
         }
-        process.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8) ?? ""
     }
 
     private func tabButton(for tab: TabInfo) -> some View {
