@@ -13,7 +13,24 @@ struct TabContainerView: View {
     @State private var activityMonitors: [UUID: SessionActivityMonitor] = [:]
     @State private var tabsWithUnreadCompletion: Set<UUID> = []
     @State private var musicOn = false
-    @State private var speakOn = false
+    @State private var speakLevel: SpeakLevel = .off
+
+    private enum SpeakLevel {
+        case off, low, high
+
+        var next: SpeakLevel {
+            switch self {
+            case .off: return .low
+            case .low: return .high
+            case .high: return .off
+            }
+        }
+
+        var icon: String {
+            return "waveform"
+        }
+    }
+
     @State private var showTodoPanel = false
     @State private var todoPanelWidth: CGFloat = 300
     @GestureState private var todoPanelDragOffset: CGFloat = 0
@@ -170,14 +187,7 @@ struct TabContainerView: View {
 
             Spacer()
 
-            audioToggleButton(
-                icon: speakOn ? "person.wave.2.fill" : "person.wave.2",
-                isOn: speakOn,
-                loading: audioToggling.contains("speak"),
-                help: speakOn ? "Speech on" : "Speech off"
-            ) {
-                toggleAudio(type: "speak")
-            }
+            speakCycleButton
 
             audioToggleButton(
                 icon: musicOn ? "music.note" : "music.note.slash",
@@ -192,6 +202,41 @@ struct TabContainerView: View {
         .padding(.vertical, 4)
         .background(.bar)
         .onAppear { refreshAudioStatus() }
+    }
+
+    private var speakCycleButton: some View {
+        let loading = audioToggling.contains("speak") || audioToggling.contains("speak-low")
+        let isOn = speakLevel != .off
+        let helpText: String = switch speakLevel {
+        case .off: "Audio off"
+        case .low: "Audio low"
+        case .high: "Audio high"
+        }
+        return Button {
+            cycleSpeakLevel()
+        } label: {
+            ZStack {
+                Image(systemName: speakLevel.icon)
+                    .opacity(loading ? 0 : 1)
+                if loading {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .foregroundStyle(isOn ? .primary : .tertiary)
+            .overlay(alignment: .topTrailing) {
+                if isOn && !loading {
+                    Circle()
+                        .fill(speakLevel == .high ? .red : .orange)
+                        .frame(width: 6, height: 6)
+                        .offset(x: 2, y: 4)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(loading)
+        .help(helpText)
     }
 
     private func audioToggleButton(icon: String, isOn: Bool, loading: Bool, help: String, action: @escaping () -> Void) -> some View {
@@ -249,6 +294,47 @@ struct TabContainerView: View {
             )
     }
 
+    private func cycleSpeakLevel() {
+        let script = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude/hooks/toggle-audio.sh").path
+
+        switch speakLevel {
+        case .off:
+            // off → low: enable speak-low
+            audioToggling.insert("speak-low")
+            Task.detached {
+                let output = Self.runScript(script, arguments: ["speak-low", "on"])
+                await MainActor.run {
+                    parseAudioOutput(output)
+                    audioToggling.remove("speak-low")
+                }
+            }
+        case .low:
+            // low → high: disable speak-low, enable speak
+            audioToggling.insert("speak")
+            audioToggling.insert("speak-low")
+            Task.detached {
+                let _ = Self.runScript(script, arguments: ["speak-low", "off"])
+                let output = Self.runScript(script, arguments: ["speak", "on"])
+                await MainActor.run {
+                    parseAudioOutput(output)
+                    audioToggling.remove("speak")
+                    audioToggling.remove("speak-low")
+                }
+            }
+        case .high:
+            // high → off: disable speak
+            audioToggling.insert("speak")
+            Task.detached {
+                let output = Self.runScript(script, arguments: ["speak", "off"])
+                await MainActor.run {
+                    parseAudioOutput(output)
+                    audioToggling.remove("speak")
+                }
+            }
+        }
+    }
+
     private func toggleAudio(type: String) {
         audioToggling.insert(type)
         let script = FileManager.default.homeDirectoryForCurrentUser
@@ -272,8 +358,15 @@ struct TabContainerView: View {
     }
 
     private func parseAudioOutput(_ output: String) {
+        var speakOn = speakLevel == .high
+        var speakLowOn = speakLevel == .low
         if output.contains("Speak: on") { speakOn = true }
         else if output.contains("Speak: off") { speakOn = false }
+        if output.contains("Speak-low: on") { speakLowOn = true }
+        else if output.contains("Speak-low: off") { speakLowOn = false }
+        if speakOn { speakLevel = .high }
+        else if speakLowOn { speakLevel = .low }
+        else { speakLevel = .off }
         if output.contains("Music: on") { musicOn = true }
         else if output.contains("Music: off") { musicOn = false }
     }
