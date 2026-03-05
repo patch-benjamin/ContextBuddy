@@ -205,7 +205,7 @@ struct TabContainerView: View {
     }
 
     private var speakCycleButton: some View {
-        let loading = audioToggling.contains("speak") || audioToggling.contains("speak-low")
+        let loading = audioToggling.contains("speak") || audioToggling.contains("speak-waiting")
         let isOn = speakLevel != .off
         let helpText: String = switch speakLevel {
         case .off: "Audio off"
@@ -300,26 +300,26 @@ struct TabContainerView: View {
 
         switch speakLevel {
         case .off:
-            // off → low: enable speak-low
-            audioToggling.insert("speak-low")
+            // off → low: enable speak-waiting
+            audioToggling.insert("speak-waiting")
             Task.detached {
-                let output = Self.runScript(script, arguments: ["speak-low", "on"])
+                let output = Self.runScript(script, arguments: ["speak-waiting", "on"])
                 await MainActor.run {
                     parseAudioOutput(output)
-                    audioToggling.remove("speak-low")
+                    audioToggling.remove("speak-waiting")
                 }
             }
         case .low:
-            // low → high: disable speak-low, enable speak
+            // low → high: disable speak-waiting, enable speak
             audioToggling.insert("speak")
-            audioToggling.insert("speak-low")
+            audioToggling.insert("speak-waiting")
             Task.detached {
-                let _ = Self.runScript(script, arguments: ["speak-low", "off"])
+                let _ = Self.runScript(script, arguments: ["speak-waiting", "off"])
                 let output = Self.runScript(script, arguments: ["speak", "on"])
                 await MainActor.run {
                     parseAudioOutput(output)
                     audioToggling.remove("speak")
-                    audioToggling.remove("speak-low")
+                    audioToggling.remove("speak-waiting")
                 }
             }
         case .high:
@@ -362,8 +362,8 @@ struct TabContainerView: View {
         var speakLowOn = speakLevel == .low
         if output.contains("Speak: on") { speakOn = true }
         else if output.contains("Speak: off") { speakOn = false }
-        if output.contains("Speak-low: on") { speakLowOn = true }
-        else if output.contains("Speak-low: off") { speakLowOn = false }
+        if output.contains("Speak-waiting: on") { speakLowOn = true }
+        else if output.contains("Speak-waiting: off") { speakLowOn = false }
         if speakOn { speakLevel = .high }
         else if speakLowOn { speakLevel = .low }
         else { speakLevel = .off }
