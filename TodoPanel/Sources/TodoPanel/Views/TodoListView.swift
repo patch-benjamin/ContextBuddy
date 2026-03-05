@@ -19,6 +19,7 @@ struct TodoListView: View {
     @State private var brainstormText: String = ""
     @State private var startWorkItem: TodoItem?
     @State private var selectedSubItemIDs: Set<String> = []
+    @State private var collapsedItemIDs: Set<String> = []
 
     private var remainingItems: [TodoItem] {
         store.state.todos.filter { !$0.isComplete }
@@ -33,8 +34,10 @@ struct TodoListView: View {
         var ids: [String] = []
         for item in remainingItems {
             ids.append(item.id)
-            for sub in item.subItems {
-                ids.append(sub.id)
+            if !collapsedItemIDs.contains(item.id) {
+                for sub in item.subItems {
+                    ids.append(sub.id)
+                }
             }
         }
         return ids
@@ -62,8 +65,10 @@ struct TodoListView: View {
                             store: store,
                             draggingItemID: $draggingItemID
                         ))
-                    ForEach(item.subItems) { sub in
-                        todoRow(item: sub, indent: 1)
+                    if !collapsedItemIDs.contains(item.id) {
+                        ForEach(item.subItems) { sub in
+                            todoRow(item: sub, indent: 1)
+                        }
                     }
 
                     // Inline add sub-item row
@@ -250,6 +255,25 @@ struct TodoListView: View {
             }
 
             Spacer()
+
+            if indent == 0 && !item.subItems.isEmpty && !item.isComplete {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        if collapsedItemIDs.contains(item.id) {
+                            collapsedItemIDs.remove(item.id)
+                        } else {
+                            collapsedItemIDs.insert(item.id)
+                        }
+                    }
+                } label: {
+                    Image(systemName: collapsedItemIDs.contains(item.id) ? "chevron.right" : "chevron.down")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 10)

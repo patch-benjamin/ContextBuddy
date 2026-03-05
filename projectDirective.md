@@ -154,6 +154,7 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
 - Each row shows the item identifier (e.g., T3) followed by the description text. The identifier is displayed in a monospaced font to distinguish it from the description.
 - Ref links appear on their own lines below the description, tappable, showing the filename.
 - Sub-items are indented beneath their parent.
+- Items with sub-items show a **chevron button** on the right side of the row. Tapping the chevron toggles visibility of the sub-items (collapsed/expanded). Sub-items are expanded by default.
 - **Right-click context menu on section header:**
   - **Remove All** — deletes all TODO items (both remaining and completed).
 - **Right-click context menu** on each item:
