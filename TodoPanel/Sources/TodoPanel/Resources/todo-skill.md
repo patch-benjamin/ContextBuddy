@@ -127,7 +127,7 @@ If the user included additional text after `/todo`, interpret their intent:
 
 - **No extra text** → just print current state (Step 4 output)
 - **"add: <description>"** → add a new TODO with the next available ID
-- **"T3 done"** or **"check off T3"** → mark T3 as complete in `todos.md`
+- **"T3 done"** or **"check off T3"** → mark T3 as complete in `todos.md`, then commit (see Checking Off TODOs below)
 - **"delete T3"** or **"remove T3"** → remove T3 (and any sub-items) from `todos.md`. Never delete checked-off TODOs unless the user explicitly asks.
 - **"edit T3: <new description>"** → update the description text for T3 in `todos.md`, preserving its check state, ref links, and dependencies
 - **"reorder T3 after T1"** or **"move T3 before T2"** → reorder the specified TODO in `todos.md`. Only top-level items can be reordered; sub-items stay under their parent.
@@ -142,7 +142,9 @@ After initialization/resume, keep these behaviors active for the rest of the con
 
 ### Checking Off TODOs
 - When the user says they're done with a TODO or you complete work on one, update `todos.md` to check it off
-- Ideally correlate with commits — if the user commits work that completes a TODO, mark it done
+- **After checking off a TODO, immediately create a git commit** for all staged and unstaged changes related to that TODO. Use a commit message that references the TODO ID and describes the completed work (e.g., `T3: Add authentication middleware`). This keeps each TODO's work in a discrete, reviewable commit.
+- If there are no uncommitted changes when marking a TODO done (e.g., the user already committed), skip the commit step.
+- If the user explicitly asks to batch commits or skip committing, respect that preference.
 
 ### Adding TODOs
 - When the user asks to add items, or when a TODO clearly needs splitting, update `todos.md`
