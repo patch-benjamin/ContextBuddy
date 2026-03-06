@@ -58,7 +58,6 @@ public struct TodoPanelView: View {
                 // TODO list
                 TodoListView(
                     store: store,
-                    ticketDir: "\(folderPath)/.claude/tickets/\(store.state.ticketID)",
                     onOpenTab: onOpenTab
                 )
 

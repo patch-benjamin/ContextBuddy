@@ -63,23 +63,8 @@ public enum TodoFileParser {
             afterID = afterCheckbox
         }
 
-        // Extract ref links (-> refs/file.md)
-        var description = afterID
-        var refLinks: [String] = []
-        if let arrowRange = description.range(of: "\u{2192} ") {
-            let afterArrow = String(description[arrowRange.upperBound...])
-            // Ref link ends at next comma, space before next arrow, or end of line
-            let refEnd = afterArrow.firstIndex(where: { $0 == "," }) ?? afterArrow.firstIndex(where: { $0 == "(" }) ?? afterArrow.endIndex
-            let ref = String(afterArrow[afterArrow.startIndex..<refEnd]).trimmingCharacters(in: .whitespaces)
-            if !ref.isEmpty {
-                refLinks.append(ref)
-            }
-            // Remove the arrow ref part from description
-            let fullRefRange = description.startIndex..<description.index(arrowRange.lowerBound, offsetBy: 0)
-            description = String(description[fullRefRange]).trimmingCharacters(in: .whitespaces)
-        }
-
         // Extract dependencies (needs: T1, T2)
+        var description = afterID
         var dependencies: [String] = []
         if let needsRange = description.range(of: "(needs: ") {
             if let closeRange = description.range(of: ")", range: needsRange.upperBound..<description.endIndex) {
@@ -93,7 +78,6 @@ public enum TodoFileParser {
             id: id,
             isComplete: isComplete,
             description: description,
-            refLinks: refLinks,
             dependencies: dependencies,
             subItems: []
         )
@@ -121,9 +105,6 @@ public enum TodoFileParser {
         line += " \(item.description)"
         if !item.dependencies.isEmpty {
             line += " (needs: \(item.dependencies.joined(separator: ", ")))"
-        }
-        for ref in item.refLinks {
-            line += " \u{2192} \(ref)"
         }
         return line
     }

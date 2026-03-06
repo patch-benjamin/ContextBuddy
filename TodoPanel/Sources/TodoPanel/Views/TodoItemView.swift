@@ -2,11 +2,15 @@ import SwiftUI
 
 struct TodoItemView: View {
     let item: TodoItem
-    let ticketDir: String
+    let ticketFiles: [TicketFile]
     let isEditing: Bool
     @Binding var editText: String
     let onCommitEdit: () -> Void
     let onCancelEdit: () -> Void
+
+    private var associatedFiles: [TicketFile] {
+        item.associatedFiles(from: ticketFiles)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -27,16 +31,15 @@ struct TodoItemView: View {
                 }
             }
 
-            // Ref links
-            ForEach(item.refLinks, id: \.self) { ref in
+            // Associated files from refs/<todoID>/
+            ForEach(associatedFiles) { file in
                 Button {
-                    let fullPath = "\(ticketDir)/\(ref)"
-                    NSWorkspace.shared.open(URL(fileURLWithPath: fullPath))
+                    NSWorkspace.shared.open(URL(fileURLWithPath: file.fullPath))
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "doc")
                             .font(.system(size: 12))
-                        Text(ref)
+                        Text(file.relativePath)
                             .font(.system(size: 15))
                     }
                 }

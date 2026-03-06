@@ -152,7 +152,7 @@ The TODO panel is a **window-level toggleable sidebar** that displays and manage
 
 - Scrollable list of unchecked TODO items.
 - Each row shows the item identifier (e.g., T3) followed by the description text. The identifier is displayed in a monospaced font to distinguish it from the description.
-- Ref links appear on their own lines below the description, tappable, showing the filename.
+- Each row displays all files from the ticket's `refs/<todoID>/` folder below the description, as tappable links showing the filename. Files are discovered from disk automatically — no explicit annotation needed in `todos.md`.
 - Sub-items are indented beneath their parent.
 - Items with sub-items show a **chevron button** on the right side of the row. Tapping the chevron toggles visibility of the sub-items (collapsed/expanded). Sub-items are expanded by default.
 - **Right-click context menu on section header:**

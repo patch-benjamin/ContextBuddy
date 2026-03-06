@@ -2,7 +2,6 @@ import SwiftUI
 
 struct TodoListView: View {
     @Bindable var store: TodoFileStore
-    let ticketDir: String
     let onOpenTab: (String) -> Void
 
     @State private var selectedID: String?
@@ -189,6 +188,7 @@ struct TodoListView: View {
         .sheet(item: $brainstormItem) { item in
             BrainstormSheet(
                 item: item,
+                ticketFiles: store.state.files,
                 additionalContext: $brainstormText,
                 onStart: { prompt in
                     onOpenTab(prompt)
@@ -242,7 +242,7 @@ struct TodoListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 TodoItemView(
                     item: item,
-                    ticketDir: ticketDir,
+                    ticketFiles: store.state.files,
                     isEditing: isEditingThis,
                     editText: isEditingThis ? $editText : .constant(""),
                     onCommitEdit: {
@@ -362,8 +362,9 @@ struct TodoListView: View {
             let subList = selected.map { "\($0.id): \($0.description)" }.joined(separator: ", ")
             prompt += "\nSub-items: \(subList)"
         }
-        if !item.refLinks.isEmpty {
-            prompt += "\nRelevant refs: \(item.refLinks.joined(separator: ", "))"
+        let refs = item.associatedFiles(from: store.state.files)
+        if !refs.isEmpty {
+            prompt += "\nRelevant refs: \(refs.map(\.relativePath).joined(separator: ", "))"
         }
         prompt += "\n/rename implement-\(slug)"
         return prompt
@@ -384,9 +385,14 @@ struct TodoListView: View {
 
 private struct BrainstormSheet: View {
     let item: TodoItem
+    let ticketFiles: [TicketFile]
     @Binding var additionalContext: String
     let onStart: (String) -> Void
     let onCancel: () -> Void
+
+    private var refs: [TicketFile] {
+        item.associatedFiles(from: ticketFiles)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -401,13 +407,13 @@ private struct BrainstormSheet: View {
                     .font(.system(size: 14))
             }
 
-            if !item.refLinks.isEmpty {
+            if !refs.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("References")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    ForEach(item.refLinks, id: \.self) { ref in
-                        Text(ref)
+                    ForEach(refs) { file in
+                        Text(file.relativePath)
                             .font(.system(size: 13, design: .monospaced))
                             .foregroundStyle(.blue)
                     }
@@ -434,8 +440,8 @@ private struct BrainstormSheet: View {
                 Button("Start Brainstorm") {
                     let slug = todoSlug(item.description)
                     var prompt = "brainstorm todo item \(item.id): \(item.description)"
-                    if !item.refLinks.isEmpty {
-                        prompt += "\nRelevant refs: \(item.refLinks.joined(separator: ", "))"
+                    if !refs.isEmpty {
+                        prompt += "\nRelevant refs: \(refs.map(\.relativePath).joined(separator: ", "))"
                     }
                     let trimmed = additionalContext.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !trimmed.isEmpty {
