@@ -355,7 +355,6 @@ struct TodoListView: View {
     }
 
     private func buildStartWorkPrompt(item: TodoItem, selectedSubIDs: Set<String>) -> String {
-        let slug = todoSlug(item.description)
         var prompt = "/todo\nWork on \(item.id): \(item.description)"
         if !selectedSubIDs.isEmpty {
             let selected = item.subItems.filter { selectedSubIDs.contains($0.id) }
@@ -366,7 +365,6 @@ struct TodoListView: View {
         if !refs.isEmpty {
             prompt += "\nRelevant refs: \(refs.map(\.relativePath).joined(separator: ", "))"
         }
-        prompt += "\n/rename implement-\(slug)"
         return prompt
     }
 
@@ -438,7 +436,6 @@ private struct BrainstormSheet: View {
                 Button("Cancel", role: .cancel) { onCancel() }
                     .keyboardShortcut(.cancelAction)
                 Button("Start Brainstorm") {
-                    let slug = todoSlug(item.description)
                     var prompt = "brainstorm todo item \(item.id): \(item.description)"
                     if !refs.isEmpty {
                         prompt += "\nRelevant refs: \(refs.map(\.relativePath).joined(separator: ", "))"
@@ -447,7 +444,6 @@ private struct BrainstormSheet: View {
                     if !trimmed.isEmpty {
                         prompt += "\nContext: \(trimmed)"
                     }
-                    prompt += "\n/rename Brainstorm-\(slug)"
                     onStart(prompt)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -527,18 +523,6 @@ private struct StartWorkSubItemSheet: View {
         .padding(20)
         .frame(width: 400)
     }
-}
-
-// MARK: - Helpers
-
-private func todoSlug(_ description: String) -> String {
-    let words = description
-        .components(separatedBy: .whitespacesAndNewlines)
-        .filter { !$0.isEmpty }
-        .prefix(4)
-        .map { $0.lowercased().filter { $0.isLetter || $0.isNumber } }
-        .filter { !$0.isEmpty }
-    return words.joined(separator: "-")
 }
 
 // MARK: - Drop Delegate
