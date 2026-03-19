@@ -11,6 +11,7 @@ struct TabContainerView: View {
     @State private var terminalRefs: [UUID: TerminalRef] = [:]
     @State private var composeDragging = false
     @State private var activityMonitors: [UUID: SessionActivityMonitor] = [:]
+    @State private var sessionMapStore: SessionMapStore?
     @State private var tabsWithUnreadCompletion: Set<UUID> = []
     @State private var musicOn = false
     @State private var speakLevel: SpeakLevel = .off
@@ -122,9 +123,15 @@ struct TabContainerView: View {
         .focusedSceneValue(\.toggleTodoPanel) {
             toggleTodoPanel()
         }
+        .onAppear {
+            if sessionMapStore == nil, let folder = windowState.folderURL {
+                sessionMapStore = SessionMapStore(folderPath: folder.path)
+            }
+        }
         .onChange(of: windowState.selectedTabID) { _, newID in
             if let newID {
                 tabsWithUnreadCompletion.remove(newID)
+                refreshSessionForTab(tabID: newID)
             }
             focusActiveInput()
         }
@@ -135,6 +142,9 @@ struct TabContainerView: View {
                   ref.terminalView?.window === window else { return }
             focusActiveInput()
             refreshAudioStatus()
+            if let folder = windowState.folderURL {
+                sessionMapStore?.refreshAllSessions(folderPath: folder.path)
+            }
         }
     }
 
@@ -403,6 +413,7 @@ struct TabContainerView: View {
                 }
             },
             onUnread: { tabsWithUnreadCompletion.insert(tab.id) },
+            onBecameIdle: { refreshSessionForTab(tabID: tab.id) },
             isBackground: windowState.selectedTabID != tab.id,
             tooltip: tabTooltip(for: tab)
         )
@@ -411,7 +422,7 @@ struct TabContainerView: View {
                 windowState.updateSessionId(tabID: tab.id, sessionId: newId)
             }
         }
-        .onChange(of: monitor?.sessionName) { _, newName in
+        .onChange(of: sessionIdForTab(tab).flatMap { sessionMapStore?.sessions[$0]?.name }) { _, newName in
             if let newName, let index = windowState.tabs.firstIndex(where: { $0.id == tab.id }) {
                 windowState.tabs[index].label = newName
                 windowState.changeVersion += 1
@@ -494,6 +505,20 @@ struct TabContainerView: View {
     private func stopActivityMonitor(for tabID: UUID) {
         activityMonitors[tabID]?.stop()
         activityMonitors.removeValue(forKey: tabID)
+    }
+
+    private func sessionIdForTab(_ tab: TabInfo) -> String? {
+        if case .running(let sessionId) = tab.phase {
+            return sessionId ?? activityMonitors[tab.id]?.resolvedSessionId
+        }
+        return nil
+    }
+
+    private func refreshSessionForTab(tabID: UUID) {
+        guard let folder = windowState.folderURL,
+              let tab = windowState.tabs.first(where: { $0.id == tabID }),
+              let sid = sessionIdForTab(tab) else { return }
+        sessionMapStore?.refreshSession(sessionId: sid, folderPath: folder.path)
     }
 
     private func terminalRef(for tabID: UUID) -> TerminalRef {
@@ -632,6 +657,7 @@ private struct TabButtonView: View {
     let onSelect: () -> Void
     let onClose: () -> Void
     let onUnread: () -> Void
+    let onBecameIdle: () -> Void
     let isBackground: Bool
     let tooltip: String
 
@@ -665,8 +691,11 @@ private struct TabButtonView: View {
         .onTapGesture(perform: onSelect)
         .help(tooltip)
         .onChange(of: monitor?.isActive) { wasActive, nowActive in
-            if wasActive == true && nowActive != true && isBackground {
-                onUnread()
+            if wasActive == true && nowActive != true {
+                onBecameIdle()
+                if isBackground {
+                    onUnread()
+                }
             }
         }
     }
