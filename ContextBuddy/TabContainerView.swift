@@ -125,7 +125,17 @@ struct TabContainerView: View {
         }
         .onAppear {
             if sessionMapStore == nil, let folder = windowState.folderURL {
-                sessionMapStore = SessionMapStore(folderPath: folder.path)
+                let store = SessionMapStore(folderPath: folder.path)
+                sessionMapStore = store
+                // Apply stored names to restored tabs
+                for i in windowState.tabs.indices {
+                    if case .running(let sessionId) = windowState.tabs[i].phase,
+                       let sessionId,
+                       let entry = store.entry(for: sessionId),
+                       let name = entry.name {
+                        windowState.tabs[i].label = name
+                    }
+                }
             }
         }
         .onChange(of: windowState.selectedTabID) { _, newID in
@@ -397,6 +407,8 @@ struct TabContainerView: View {
 
     private func tabButton(for tab: TabInfo) -> some View {
         let monitor = activityMonitors[tab.id]
+        let sid = sessionIdForTab(tab)
+        let worktree = sid.flatMap { sessionMapStore?.entry(for: $0)?.worktree }
 
         return TabButtonView(
             tab: tab,
@@ -415,11 +427,15 @@ struct TabContainerView: View {
             onUnread: { tabsWithUnreadCompletion.insert(tab.id) },
             onBecameIdle: { refreshSessionForTab(tabID: tab.id) },
             isBackground: windowState.selectedTabID != tab.id,
+            worktreePath: worktree,
             tooltip: tabTooltip(for: tab)
         )
         .onChange(of: monitor?.resolvedSessionId) { _, newId in
             if let newId {
                 windowState.updateSessionId(tabID: tab.id, sessionId: newId)
+                if let folder = windowState.folderURL {
+                    sessionMapStore?.refreshSession(sessionId: newId, folderPath: folder.path)
+                }
             }
         }
         .onChange(of: sessionIdForTab(tab).flatMap { sessionMapStore?.sessions[$0]?.name }) { _, newName in
@@ -444,6 +460,10 @@ struct TabContainerView: View {
         }
         if let branch = entry.gitBranch {
             parts.append(branch)
+        }
+        if let sid = sessionIdForTab(tab),
+           let worktree = sessionMapStore?.entry(for: sid)?.worktree {
+            parts.append("Worktree: \(worktree)")
         }
         if let last = entry.lastMessage {
             parts.append("")
@@ -544,6 +564,7 @@ struct TabContainerView: View {
                         TerminalSessionView(
                             folderURL: folderURL,
                             sessionId: sessionId,
+                            worktreePath: sessionId.flatMap { sessionMapStore?.entry(for: $0)?.worktree },
                             onFirstOutput: {
                                 loadingTabs.remove(tab.id)
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -659,6 +680,7 @@ private struct TabButtonView: View {
     let onUnread: () -> Void
     let onBecameIdle: () -> Void
     let isBackground: Bool
+    let worktreePath: String?
     let tooltip: String
 
     var body: some View {
@@ -670,6 +692,13 @@ private struct TabButtonView: View {
                 Circle()
                     .fill(Color.accentColor)
                     .frame(width: 6, height: 6)
+            }
+
+            if let worktreePath {
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Worktree: \(worktreePath)")
             }
 
             Text(tab.label)

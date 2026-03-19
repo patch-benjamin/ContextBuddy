@@ -88,6 +88,7 @@ class TerminalRef {
 struct TerminalSessionView: NSViewRepresentable {
     let folderURL: URL
     var sessionId: String?
+    var worktreePath: String?
     var onFirstOutput: (() -> Void)?
     var terminalRef: TerminalRef?
     @AppStorage("terminalFontSize") private var fontSize: Double = 13
@@ -112,12 +113,21 @@ struct TerminalSessionView: NSViewRepresentable {
             cmd = claudePath
         }
 
+        // If this session was on a worktree, start the shell there so claude
+        // resumes with the correct git context.
+        let workingDir: String
+        if let worktreePath, FileManager.default.fileExists(atPath: worktreePath) {
+            workingDir = worktreePath
+        } else {
+            workingDir = folderURL.path
+        }
+
         // Start an interactive login shell so that when Claude exits (e.g. Ctrl+C),
         // the user drops into a live shell instead of a dead terminal.
         terminalView.startProcess(
             executable: "/bin/zsh",
             args: ["-l"],
-            currentDirectory: folderURL.path
+            currentDirectory: workingDir
         )
 
         // Send the claude command to the shell after it starts

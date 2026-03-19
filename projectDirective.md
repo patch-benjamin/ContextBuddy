@@ -48,6 +48,21 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - Monitoring uses simple file modification time polling — no JSON parsing or terminal output parsing.
 - If the session ID is nil or the JSONL file cannot be found, no indicator is shown (graceful degradation).
 
+## Session Mapping
+
+- A **session mapping file** (`session-map.json`) in `~/.claude/projects/<encoded-folder>/` is the single source of truth for tab names, git branches, and worktree status.
+- ContextBuddy owns this file. Each entry stores: `name`, `branch`, `worktree` (absolute path or null), and `lastUpdated`.
+- A **SessionMapStore** (`@Observable`) per window holds the mapping in memory. All UI reads come from this store; all writes update memory then persist to disk.
+- **Refresh triggers**: tab becomes active, app becomes active, and activity→idle transition (spinner stops). Each refresh reads Claude's `sessions-index.json` and JSONL files, then updates the store if changed.
+- On **tab restore**, the mapping file is loaded before rendering so tabs immediately show correct names and worktree status.
+- **Tab labels** are driven by the mapping store. Renaming happens via Claude's `/rename` command — no manual rename in the UI.
+
+## Worktree Support
+
+- When a session's `cwd` (from JSONL metadata) differs from the window's folder path, it is treated as a **worktree session**.
+- Worktree tabs display a **tree icon** (SF Symbol) next to the tab label. Hovering the icon shows a tooltip with the full worktree path.
+- When **restoring a worktree session**, the terminal navigates to the worktree directory before launching `claude -r <sessionId>`.
+
 ## Empty State (No Folder Selected)
 
 When a new window is opened with no folder selected:
