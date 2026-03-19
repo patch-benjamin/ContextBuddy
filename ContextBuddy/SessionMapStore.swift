@@ -92,12 +92,24 @@ final class SessionMapStore {
         let name = lookupSessionName(sessionId: sessionId, folderPath: folderPath)
         let (branch, cwd) = readBranchAndCwd(sessionId: sessionId, folderPath: folderPath)
 
-        var worktree: String? = nil
+        let worktree: String?
         if let cwd, cwd != folderPath {
             worktree = cwd
+        } else {
+            worktree = nil
         }
 
-        update(sessionId: sessionId, name: name, branch: branch, worktree: worktree)
+        // Use direct assignment to ensure worktree can be cleared
+        let existing = sessions[sessionId]
+        let merged = SessionMapEntry(
+            name: name ?? existing?.name,
+            branch: branch ?? existing?.branch,
+            worktree: worktree,  // Always overwrite — nil means not a worktree
+            lastUpdated: Date()
+        )
+        guard merged != existing else { return }
+        sessions[sessionId] = merged
+        save()
     }
 
     func refreshAllSessions(folderPath: String) {
