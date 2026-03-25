@@ -131,13 +131,14 @@ struct TabContainerView: View {
             if sessionMapStore == nil, let folder = windowState.folderURL {
                 let store = SessionMapStore(folderPath: folder.path)
                 sessionMapStore = store
-                // Apply stored names to restored tabs
+                // Refresh and apply names for restored tabs
                 for i in windowState.tabs.indices {
                     if case .running(let sessionId) = windowState.tabs[i].phase,
-                       let sessionId,
-                       let entry = store.entry(for: sessionId),
-                       let name = entry.name {
-                        windowState.tabs[i].label = name
+                       let sessionId {
+                        store.refreshSession(sessionId: sessionId, folderPath: folder.path)
+                        if let name = store.entry(for: sessionId)?.name {
+                            windowState.tabs[i].label = name
+                        }
                     }
                 }
             }
@@ -171,8 +172,13 @@ struct TabContainerView: View {
     private func refreshTabNames() {
         guard !refreshingTabNames, let folder = windowState.folderURL else { return }
         refreshingTabNames = true
-        sessionMapStore?.refreshAllSessions(folderPath: folder.path)
-        // Apply updated names to tabs immediately
+        // Refresh each tab's session (ensures sessions not yet in store are included)
+        for tab in windowState.tabs {
+            if let sid = sessionIdForTab(tab) {
+                sessionMapStore?.refreshSession(sessionId: sid, folderPath: folder.path)
+            }
+        }
+        // Apply updated names to tabs
         for i in windowState.tabs.indices {
             if let sid = sessionIdForTab(windowState.tabs[i]),
                let name = sessionMapStore?.sessions[sid]?.name {

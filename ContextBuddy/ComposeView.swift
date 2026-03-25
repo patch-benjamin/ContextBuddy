@@ -281,17 +281,8 @@ class SubmittableTextView: NSTextView {
             return
         }
 
-        if event.keyCode == 36 { // Return/Enter
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if flags.contains(.shift) || flags.contains(.control) {
-                // Shift+Enter or Ctrl+Enter → insert newline
-                super.keyDown(with: event)
-            } else {
-                // Plain Enter → submit
-                submitHandler?()
-            }
-            return
-        }
+        // Return/Enter always inserts a newline — no key sends the message.
+        // Use the Send button or Cmd+L to collapse.
 
         super.keyDown(with: event)
     }

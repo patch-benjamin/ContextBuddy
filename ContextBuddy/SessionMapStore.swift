@@ -129,6 +129,7 @@ final class SessionMapStore {
         guard let allDirs = try? fm.contentsOfDirectory(atPath: projectsDir.path) else { return nil }
         let matchingDirs = allDirs.filter { $0 == encodedPath || $0.hasPrefix(encodedPath + "-") }
 
+        // 1. Try sessions-index.json summary
         for dir in matchingDirs {
             let indexFile = projectsDir.appendingPathComponent(dir).appendingPathComponent("sessions-index.json")
             guard let data = try? Data(contentsOf: indexFile),
@@ -145,6 +146,46 @@ final class SessionMapStore {
                 }
             }
         }
+
+        // 2. Fall back to JSONL: customTitle (from /rename) or slug
+        for dir in matchingDirs {
+            let jsonlFile = projectsDir.appendingPathComponent(dir).appendingPathComponent("\(sessionId).jsonl")
+            guard let data = try? Data(contentsOf: jsonlFile),
+                  let text = String(data: data, encoding: .utf8) else {
+                continue
+            }
+
+            var slug: String?
+            var customTitle: String?
+            // Scan forward for slug
+            for line in text.components(separatedBy: .newlines) where !line.isEmpty {
+                guard let lineData = line.data(using: .utf8),
+                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
+                    continue
+                }
+                if slug == nil, let s = json["slug"] as? String, !s.isEmpty {
+                    slug = s
+                    break
+                }
+            }
+            // Scan backward for customTitle (most recent rename)
+            for line in text.components(separatedBy: .newlines).reversed() where !line.isEmpty {
+                guard let lineData = line.data(using: .utf8),
+                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
+                    continue
+                }
+                if json["type"] as? String == "custom-title",
+                   let title = json["customTitle"] as? String, !title.isEmpty {
+                    customTitle = title
+                    break
+                }
+            }
+
+            if let name = customTitle ?? slug {
+                return name
+            }
+        }
+
         return nil
     }
 
