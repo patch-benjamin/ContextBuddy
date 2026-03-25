@@ -171,11 +171,19 @@ struct TabContainerView: View {
     private func refreshTabNames() {
         guard !refreshingTabNames, let folder = windowState.folderURL else { return }
         refreshingTabNames = true
-        Task.detached {
-            let store = await MainActor.run { sessionMapStore }
-            store?.refreshAllSessions(folderPath: folder.path)
-            try? await Task.sleep(for: .milliseconds(400)) // brief minimum spinner
-            await MainActor.run { refreshingTabNames = false }
+        sessionMapStore?.refreshAllSessions(folderPath: folder.path)
+        // Apply updated names to tabs immediately
+        for i in windowState.tabs.indices {
+            if let sid = sessionIdForTab(windowState.tabs[i]),
+               let name = sessionMapStore?.sessions[sid]?.name {
+                windowState.tabs[i].label = name
+            }
+        }
+        windowState.changeVersion += 1
+        // Brief spinner so the user sees feedback
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            refreshingTabNames = false
         }
     }
 
