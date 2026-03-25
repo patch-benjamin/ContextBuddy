@@ -54,6 +54,7 @@ ContextBuddy is a macOS GUI wrapper around the Claude CLI. It provides a termina
 - ContextBuddy owns this file. Each entry stores: `name`, `branch`, `worktree` (absolute path or null), and `lastUpdated`.
 - A **SessionMapStore** (`@Observable`) per window holds the mapping in memory. All UI reads come from this store; all writes update memory then persist to disk.
 - **Refresh triggers**: tab becomes active, app becomes active, and activity→idle transition (spinner stops). Each refresh reads Claude's `sessions-index.json` and JSONL files, then updates the store if changed.
+- A **"Refresh Tab Names"** menu command (**Cmd+Shift+R**) manually triggers a refresh of all session names from disk. While refreshing, tabs display a **spinner** in place of their normal activity indicator.
 - On **tab restore**, the mapping file is loaded before rendering so tabs immediately show correct names and worktree status.
 - **Tab labels** are driven by the mapping store. Renaming happens via Claude's `/rename` command — no manual rename in the UI.
 

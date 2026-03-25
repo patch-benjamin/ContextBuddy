@@ -4,6 +4,7 @@ struct NewTabCommand: Commands {
     @FocusedValue(\.activeWindowState) private var windowState
     @FocusedValue(\.toggleCompose) private var toggleCompose
     @FocusedValue(\.toggleTodoPanel) private var toggleTodoPanel
+    @FocusedValue(\.refreshTabNames) private var refreshTabNames
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -24,6 +25,14 @@ struct NewTabCommand: Commands {
             }
             .keyboardShortcut("t", modifiers: [.command, .shift])
             .disabled(toggleTodoPanel == nil)
+
+            Divider()
+
+            Button("Refresh Tab Names") {
+                refreshTabNames?()
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(refreshTabNames == nil)
         }
     }
 }

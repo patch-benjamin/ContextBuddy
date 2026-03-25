@@ -42,6 +42,7 @@ struct TabContainerView: View {
     @State private var todoPanelDragging = false
     @State private var pendingPrompts: [UUID: String] = [:]
     @State private var audioToggling: Set<String> = []
+    @State private var refreshingTabNames = false
 
     private var isComposeExpanded: Bool {
         guard let tabID = windowState.selectedTabID else { return false }
@@ -123,6 +124,9 @@ struct TabContainerView: View {
         .focusedSceneValue(\.toggleTodoPanel) {
             toggleTodoPanel()
         }
+        .focusedSceneValue(\.refreshTabNames) {
+            refreshTabNames()
+        }
         .onAppear {
             if sessionMapStore == nil, let folder = windowState.folderURL {
                 let store = SessionMapStore(folderPath: folder.path)
@@ -161,6 +165,17 @@ struct TabContainerView: View {
     private func toggleTodoPanel() {
         withAnimation(.easeInOut(duration: 0.2)) {
             showTodoPanel.toggle()
+        }
+    }
+
+    private func refreshTabNames() {
+        guard !refreshingTabNames, let folder = windowState.folderURL else { return }
+        refreshingTabNames = true
+        Task.detached {
+            let store = await MainActor.run { sessionMapStore }
+            store?.refreshAllSessions(folderPath: folder.path)
+            try? await Task.sleep(for: .milliseconds(400)) // brief minimum spinner
+            await MainActor.run { refreshingTabNames = false }
         }
     }
 
@@ -416,6 +431,7 @@ struct TabContainerView: View {
             isSelected: windowState.selectedTabID == tab.id,
             hasUnread: tabsWithUnreadCompletion.contains(tab.id),
             showClose: windowState.tabs.count > 1,
+            isRefreshing: refreshingTabNames,
             onSelect: { windowState.selectedTabID = tab.id },
             onClose: {
                 if case .pickingSession = tab.phase {
@@ -675,6 +691,7 @@ private struct TabButtonView: View {
     let isSelected: Bool
     let hasUnread: Bool
     let showClose: Bool
+    let isRefreshing: Bool
     let onSelect: () -> Void
     let onClose: () -> Void
     let onUnread: () -> Void
@@ -685,7 +702,7 @@ private struct TabButtonView: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if monitor?.isActive == true {
+            if isRefreshing || monitor?.isActive == true {
                 ProgressView()
                     .controlSize(.small)
             } else if hasUnread {
