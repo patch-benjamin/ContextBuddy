@@ -455,7 +455,12 @@ struct TabContainerView: View {
                 }
             },
             onUnread: { tabsWithUnreadCompletion.insert(tab.id) },
-            onBecameIdle: { refreshSessionForTab(tabID: tab.id) },
+            onBecameIdle: {
+                refreshSessionForTab(tabID: tab.id)
+                if windowState.selectedTabID == tab.id {
+                    terminalRefs[tab.id]?.nudgeResize()
+                }
+            },
             isBackground: windowState.selectedTabID != tab.id,
             worktreePath: worktree,
             tooltip: tabTooltip(for: tab)

@@ -13,6 +13,22 @@ class TerminalRef {
         terminalView.window?.makeFirstResponder(terminalView)
     }
 
+    /// Force a PTY resize cycle so Claude CLI redraws its TUI correctly.
+    /// Shrinking the frame by 1px triggers SIGWINCH; restoring it triggers another.
+    func nudgeResize() {
+        guard let terminalView else { return }
+        let original = terminalView.frame
+        terminalView.frame = CGRect(
+            x: original.origin.x, y: original.origin.y,
+            width: original.width - 1, height: original.height
+        )
+        terminalView.layoutSubtreeIfNeeded()
+        DispatchQueue.main.async {
+            terminalView.frame = original
+            terminalView.layoutSubtreeIfNeeded()
+        }
+    }
+
     func pasteText(_ text: String) {
         guard let terminalView else { return }
         let data = Array(text.utf8)[...]
@@ -122,18 +138,21 @@ struct TerminalSessionView: NSViewRepresentable {
             workingDir = folderURL.path
         }
 
-        // Start an interactive login shell so that when Claude exits (e.g. Ctrl+C),
-        // the user drops into a live shell instead of a dead terminal.
-        terminalView.startProcess(
-            executable: "/bin/zsh",
-            args: ["-l"],
-            currentDirectory: workingDir
-        )
-
-        // Send the claude command to the shell after it starts
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            let data = Array("\(cmd)\r".utf8)[...]
-            terminalView.send(source: terminalView, data: data)
+        // Defer process start until layout() gives us a real frame.
+        // Starting with frame .zero causes the PTY to report wrong dimensions
+        // and the CLI renders the prompt at the wrong row.
+        terminalView.pendingLaunch = { [weak terminalView] in
+            guard let terminalView else { return }
+            terminalView.startProcess(
+                executable: "/bin/zsh",
+                args: ["-l"],
+                currentDirectory: workingDir
+            )
+            // Send the claude command to the shell after it starts
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                let data = Array("\(cmd)\r".utf8)[...]
+                terminalView.send(source: terminalView, data: data)
+            }
         }
         return terminalView
     }
@@ -169,6 +188,20 @@ struct TerminalSessionView: NSViewRepresentable {
 
 class ObservableTerminalView: LocalProcessTerminalView {
     weak var outputObserver: TerminalSessionView.Coordinator?
+    var pendingLaunch: (() -> Void)?
+    private var hasLaunched = false
+
+    override func layout() {
+        super.layout()
+        // Wait until SwiftUI gives us a real frame before starting the process.
+        // Starting with frame .zero causes the PTY to report wrong dimensions
+        // and the CLI places the prompt at the wrong row.
+        if !hasLaunched, frame.width > 0, frame.height > 0, let launch = pendingLaunch {
+            hasLaunched = true
+            pendingLaunch = nil
+            launch()
+        }
+    }
 
     func sendText(_ text: String) {
         // Send the text first
