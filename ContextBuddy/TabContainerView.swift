@@ -127,6 +127,11 @@ struct TabContainerView: View {
         .focusedSceneValue(\.refreshTabNames) {
             refreshTabNames()
         }
+        .focusedSceneValue(\.debugResize) {
+            if let tabID = windowState.selectedTabID {
+                terminalRefs[tabID]?.debugResize()
+            }
+        }
         .onAppear {
             if sessionMapStore == nil, let folder = windowState.folderURL {
                 let store = SessionMapStore(folderPath: folder.path)

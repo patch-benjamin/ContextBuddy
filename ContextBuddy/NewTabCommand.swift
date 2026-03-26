@@ -5,6 +5,7 @@ struct NewTabCommand: Commands {
     @FocusedValue(\.toggleCompose) private var toggleCompose
     @FocusedValue(\.toggleTodoPanel) private var toggleTodoPanel
     @FocusedValue(\.refreshTabNames) private var refreshTabNames
+    @FocusedValue(\.debugResize) private var debugResize
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -33,6 +34,12 @@ struct NewTabCommand: Commands {
             }
             .keyboardShortcut("r", modifiers: [.command, .shift])
             .disabled(refreshTabNames == nil)
+
+            Button("Debug Resize") {
+                debugResize?()
+            }
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+            .disabled(debugResize == nil)
         }
     }
 }

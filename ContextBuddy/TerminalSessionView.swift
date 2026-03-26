@@ -29,6 +29,45 @@ class TerminalRef {
         }
     }
 
+    /// Debug: log terminal dimensions, PTY state, cursor, and buffer contents.
+    func debugResize() {
+        guard let terminalView else { print("[debugResize] no terminalView"); return }
+        let terminal = terminalView.getTerminal()
+        let buf = terminal.buffer
+        let pid = terminalView.process.shellPid
+        let childfd = terminalView.process.childfd
+        let frame = terminalView.frame
+
+        print("[debugResize] === DIAGNOSTICS ===")
+        print("[debugResize] frame: \(frame.width) x \(frame.height) pts")
+        print("[debugResize] terminal: \(terminal.cols)x\(terminal.rows)")
+        print("[debugResize] font: \(terminalView.font.pointSize)pt")
+        print("[debugResize] isAltBuffer: \(terminal.isCurrentBufferAlternate)")
+        print("[debugResize] cursor: row=\(buf.y) col=\(buf.x)")
+        print("[debugResize] buffer.yDisp: \(buf.yDisp)")
+        print("[debugResize] scrollPosition: \(terminalView.scrollPosition), canScroll: \(terminalView.canScroll)")
+        print("[debugResize] shellPid: \(pid), childfd: \(childfd), running: \(terminalView.process.running)")
+
+        // PTY winsize
+        var ws = winsize()
+        if ioctl(childfd, TIOCGWINSZ, &ws) == 0 {
+            print("[debugResize] PTY winsize: \(ws.ws_col)x\(ws.ws_row)")
+        }
+
+        // Dump visible buffer rows using getLine (public API)
+        print("[debugResize] --- visible rows ---")
+        for row in 0..<terminal.rows {
+            guard let line = terminal.getLine(row: row) else { continue }
+            let text = line.translateToString(trimRight: true)
+            let marker = (row == buf.y) ? " <-- CURSOR" : ""
+            if !text.isEmpty || row == buf.y {
+                print("[debugResize] row \(row): \"\(text.prefix(80))\"\(marker)")
+            }
+        }
+
+        print("[debugResize] === END ===")
+    }
+
     func pasteText(_ text: String) {
         guard let terminalView else { return }
         let data = Array(text.utf8)[...]
@@ -115,6 +154,12 @@ struct TerminalSessionView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ObservableTerminalView {
         let terminalView = ObservableTerminalView(frame: .zero)
+        // Set font BEFORE anything else so cell dimensions (and thus rows/cols)
+        // are correct from the start. Without this, the terminal initializes with
+        // the default 13pt font, calculates rows for that size, then updateNSView
+        // changes to the user's font — causing a rows mismatch that the CLI may
+        // never recover from.
+        terminalView.font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
         terminalView.getTerminal().buffer.changeHistorySize(10_000)
         terminalView.outputObserver = context.coordinator
         terminalRef?.terminalView = terminalView
@@ -224,16 +269,28 @@ class ObservableTerminalView: LocalProcessTerminalView {
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
-        // Check if user is scrolled away from the bottom before processing.
-        // If so, save yDisp and restore it after super auto-scrolls to bottom.
+        let wasAlt = getTerminal().isCurrentBufferAlternate
         let userScrolledUp = canScroll && scrollPosition < 1.0
         let savedYDisp = userScrolledUp ? getTerminal().buffer.yDisp : nil
 
+        if userScrolledUp {
+            print("[dataReceived] SCROLL LOCK: scrollPos=\(scrollPosition) yDisp=\(savedYDisp!) canScroll=\(canScroll) isAlt=\(wasAlt)")
+        }
+
         super.dataReceived(slice: slice)
 
-        // Restore scroll position before the queued display update fires.
-        if let savedYDisp {
+        let isAlt = getTerminal().isCurrentBufferAlternate
+        if wasAlt != isAlt {
+            print("[dataReceived] BUFFER SWITCH: \(wasAlt ? "alt→normal" : "normal→alt") savedYDisp=\(savedYDisp as Any)")
+        }
+
+        // Restore scroll position — but ONLY if the buffer didn't switch.
+        // If the buffer changed (e.g. alt screen activated), restoring yDisp
+        // from the old buffer onto the new one corrupts the display.
+        if let savedYDisp, wasAlt == isAlt {
             getTerminal().buffer.yDisp = savedYDisp
+        } else if let savedYDisp, wasAlt != isAlt {
+            print("[dataReceived] SKIPPED yDisp restore (buffer switched, would corrupt \(isAlt ? "alt" : "normal") buffer)")
         }
 
         DispatchQueue.main.async { [weak self] in
