@@ -160,7 +160,7 @@ struct TerminalSessionView: NSViewRepresentable {
         // changes to the user's font — causing a rows mismatch that the CLI may
         // never recover from.
         terminalView.font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
-        terminalView.getTerminal().buffer.changeHistorySize(10_000)
+        terminalView.getTerminal().changeHistorySize(10_000)
         terminalView.outputObserver = context.coordinator
         terminalRef?.terminalView = terminalView
         context.coordinator.terminalView = terminalView
